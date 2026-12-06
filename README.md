@@ -1,0 +1,136 @@
+# TimeTool
+
+TimeTool is a local-first Python desktop app for recording work hours and
+tracking overtime. It uses Tkinter and JSON, so it needs no third-party
+packages.
+
+## Run the app
+
+Use Python 3.10 or later with Tkinter available. From this folder:
+
+```powershell
+python main.py
+```
+
+On Linux, install the operating system's `python3-tk` package if Tkinter is
+missing. On Windows, use a Python installer that includes Tcl/Tk.
+
+## Try the pre-filled example
+
+In the app, choose **Open file…** and select `example_time_data.json` from this
+folder. It contains a filled-out December 2026 with weekday entries, a short
+and a long day that offset within one week, weekend work, an Austrian holiday,
+per-day factors, and a custom holiday target. Use **Save as…** before editing
+if you want to keep the example unchanged.
+
+## Record working time
+
+1. In **Defaults & overtime**, enter expected weekday hours, the default lunch
+   duration, standard-day hours for vacation, the positive overtime factor,
+   and whether periods are evaluated by calendar week (Monday to Sunday) or
+   calendar month. Negative periods are always deducted from the account at
+   period close; use the optional negative factor or leave it fixed at `1.0`.
+   Choose **English** or **Deutsch** in the **Language** setting to switch the
+   interface; the choice is saved with the current data file.
+2. In **Time log**, click a date cell under **Start**, **End**, **Break**,
+   **Target**, **Hours ×**, or **OT ×** and edit it in place. Press **Enter** to
+   save or **Esc** to cancel. Start and end can be entered separately; the
+   worked-time cell shows **Incomplete** until both are valid.
+3. Enter start/end in 24-hour `HH:MM` format. Break is whole minutes. Target
+   accepts hours such as `6.5` or a duration such as `06:30`; entering `0`
+   sets no target. Clear a target cell to restore the normal schedule.
+4. **Hours ×** is the day-specific work multiplier; **OT ×** overrides the
+   overtime credit factor for that date. Clear either cell to use its default.
+   For example, a work factor of `1.5` makes one worked hour count as 1.5 hours
+   in the period comparison. Use **Clear selected day(s)** to remove entries
+   and overrides for the selected dates.
+
+Hover over any column heading for a description of that value.
+
+Use **Ctrl**/**Shift** to select multiple days and **Ctrl+A** to select all
+days in the displayed month. Right-click a selected day to exclude it from the
+calculation, mark it as vacation, or restore normal counting. An excluded day
+contributes neither target nor worked time. A vacation day contributes the
+configured standard-day hours as both target and work, so it does not
+create overtime or a shortfall by itself. Vacation days are highlighted in
+green and bold in the time log, with **Vacation** shown in the day-type column.
+To apply one value to several cells, Ctrl-click cells in the same editable
+column, then press **Enter**.
+An unentered scheduled day counts as zero worked hours; if that was not a
+working day, exclude it or mark it as vacation.
+
+The **Account flow** tab shows daily differences accumulating inside each
+week/month, the factor applied at period close, and the resulting account
+balance. Open periods are shown as provisional and are not posted until they
+end. Positive hours use the applicable per-day overtime factors; a negative
+period result is multiplied by the negative-hours factor (or `1.0`) and
+deducted. The account can go below zero.
+
+The date format in the log is `DD-MM-YYYY`. Weekends and nationwide Austrian
+public holidays have no default target; a date-specific target can override
+that. Regional/state-specific holidays are not included.
+
+## Overtime rules
+
+- Each calendar period compares the sum of its targets with its weighted work
+  time (worked time multiplied by the per-day work factor).
+- Short days and long days offset each other **inside** a week/month. Thus, six
+  hours on Monday and ten on Tuesday against two eight-hour targets produces no
+  overtime for that period.
+- A positive period surplus is credited using each day's OT factor (or the
+  default factor). A negative net period result is multiplied by the configured
+  negative factor, or by `1.0` if that option is disabled, then deducted from
+  the accumulated account. The account may become negative.
+- Period surplus is attributed to the latest days with positive differences
+  first. Each day's attributed overtime share is multiplied by that day's OT
+  factor (or the default) to calculate credited overtime.
+- The displayed accumulated balance carries signed period changes forward.
+  For the weekly setting, a week is added to the month in which its Sunday
+  falls. Periods still in progress are provisional and not yet included.
+- **Edit month balance…** replaces the displayed accumulated balance for that
+  month. The app keeps the calculated balance from the time of the edit, marks
+  the month as edited, and shows the saved calculated value when you click
+  **Edited**. The adjusted balance carries into following months. **Reset edit**
+  removes the manual value.
+
+## Open, save, and share files
+
+The app starts with a local data file:
+
+- Windows: `%APPDATA%\TimeTool\time_data.json`
+- Other platforms: `~/.local/share/TimeTool/time_data.json`
+
+Use **Save** to write to the current file, **Save as…** to make a separate
+person's file or backup, and **Open file…** to switch to another JSON data file.
+The file contains settings, day records, period selection, and month-end
+adjustments; it can be copied to another computer or user. The app does not send
+data anywhere. Version 1 files are upgraded when opened and saved.
+
+## Project layout
+
+```text
+main.py                    Application entry point
+example_time_data.json     Filled example data for trying the app
+timetool/
+  app.py                   Tkinter interface and file workflows
+  domain.py                Time validation and period/overtime calculations
+  holidays.py              Nationwide Austrian public holidays
+  i18n.py                  English and German interface text and tooltips
+  storage.py               Versioned JSON persistence and validation
+tests/
+  test_domain.py           Overtime credits/debits, holidays, leave, and balance tests
+  test_storage.py          Persistence, migration, and day-status tests
+```
+
+Run the test suite from this folder:
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+## Prototype limitations
+
+- One start/end interval per day; overnight and multiple shifts are not
+  supported.
+- Only nationwide Austrian public holidays are included, not regional holidays.
+- The calculations are for personal tracking, not payroll or legal compliance.
