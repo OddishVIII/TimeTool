@@ -28,6 +28,7 @@ DEFAULT_DATA = {
     "language": "en",
     "records": {},
     "month_overrides": {},
+    "vacation_entitlements": {},
 }
 
 
@@ -61,8 +62,15 @@ class JsonStore:
         data["weekly_hours"] = {**DEFAULT_DATA["weekly_hours"], **weekly_hours}
         data["records"] = loaded.get("records", {})
         data["month_overrides"] = loaded.get("month_overrides", {})
-        if not isinstance(data["records"], dict) or not isinstance(data["month_overrides"], dict):
-            raise RuntimeError(f"Invalid records or month overrides in data file: {self.path}")
+        data["vacation_entitlements"] = loaded.get("vacation_entitlements", {})
+        if (
+            not isinstance(data["records"], dict)
+            or not isinstance(data["month_overrides"], dict)
+            or not isinstance(data["vacation_entitlements"], dict)
+        ):
+            raise RuntimeError(
+                f"Invalid records, month overrides, or vacation entitlements in data file: {self.path}"
+            )
         if data.get("overtime_period") not in ("week", "month"):
             raise RuntimeError(f"Invalid overtime period in data file: {self.path}")
         if data.get("language") not in ("en", "de"):
@@ -150,6 +158,19 @@ class JsonStore:
                 override.get("calculated_minutes"), bool
             ):
                 raise RuntimeError(f"Invalid calculated month balance for {month_key}.")
+        for year_key, entitlement in data["vacation_entitlements"].items():
+            try:
+                year = int(year_key)
+                if len(year_key) != 4 or year < 1:
+                    raise ValueError
+            except (TypeError, ValueError) as exc:
+                raise RuntimeError(f"Invalid vacation entitlement year: {year_key}") from exc
+            if not isinstance(entitlement, dict):
+                raise RuntimeError(f"Invalid vacation entitlement for {year_key}.")
+            for key in ("annual_days", "carryover_days"):
+                value = entitlement.get(key)
+                if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+                    raise RuntimeError(f"Invalid {key} for vacation entitlement {year_key}.")
 
     def _validate_factor(self, value: object, label: str) -> None:
         try:

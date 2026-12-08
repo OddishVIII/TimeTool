@@ -8,6 +8,7 @@ from timetool.domain import (
     parse_duration,
     summarize_day,
     summarize_period,
+    vacation_days_used,
 )
 from timetool.holidays import austrian_holidays, easter_sunday
 
@@ -193,6 +194,15 @@ class TimeCalculationTests(unittest.TestCase):
         self.assertEqual(excluded.worked_minutes, 0)
         self.assertEqual(excluded.target_minutes, 0)
         self.assertEqual(excluded.difference_minutes, 0)
+
+    def test_vacation_days_used_counts_only_marked_days_in_requested_year(self):
+        records = {
+            "2026-01-02": {"day_status": "vacation"},
+            "2026-12-31": {"day_status": "vacation"},
+            "2027-01-01": {"day_status": "vacation"},
+            "2026-01-03": {"day_status": "excluded"},
+        }
+        self.assertEqual(vacation_days_used(records, 2026), 2)
 
     def test_manual_balance_replaces_calculated_balance_and_carries_forward(self):
         calculated, final = accumulate_month_balances(

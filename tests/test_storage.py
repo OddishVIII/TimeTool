@@ -50,6 +50,7 @@ class JsonStoreTests(unittest.TestCase):
             self.assertEqual(loaded.data["standard_day_hours"], 8.0)
             self.assertEqual(loaded.data["negative_overtime_factor"], 1.0)
             self.assertFalse(loaded.data["use_negative_overtime_factor"])
+            self.assertEqual(loaded.data["vacation_entitlements"], {})
 
     def test_language_setting_persists(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -75,6 +76,35 @@ class JsonStoreTests(unittest.TestCase):
             store.data["records"]["2026-12-07"] = {"start": "08:00"}
             store.save()
             self.assertEqual(JsonStore(path).data["records"]["2026-12-07"]["start"], "08:00")
+
+    def test_vacation_entitlement_and_carryover_persist_per_year(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "vacation.json"
+            store = JsonStore(path)
+            store.data["vacation_entitlements"]["2026"] = {
+                "annual_days": 25,
+                "carryover_days": 4,
+            }
+            store.save()
+
+            loaded = JsonStore(path)
+            self.assertEqual(
+                loaded.data["vacation_entitlements"]["2026"],
+                {"annual_days": 25, "carryover_days": 4},
+            )
+
+    def test_negative_vacation_entitlement_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "invalid_vacation.json"
+            path.write_text(json.dumps({
+                "version": 2,
+                "vacation_entitlements": {
+                    "2026": {"annual_days": 25, "carryover_days": -1},
+                },
+            }), encoding="utf-8")
+
+            with self.assertRaisesRegex(RuntimeError, "carryover_days"):
+                JsonStore(path)
 
 
 if __name__ == "__main__":

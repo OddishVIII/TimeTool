@@ -26,20 +26,28 @@ if you want to keep the example unchanged.
 ## Record working time
 
 1. In **Defaults & overtime**, enter expected weekday hours, the default lunch
-   duration, standard-day hours for vacation, the positive overtime factor,
+   duration, standard-day hours for vacation, annual vacation entitlement and
+   carryover (then click **Save vacation days**), the positive overtime factor,
    and whether periods are evaluated by calendar week (Monday to Sunday) or
    calendar month. Negative periods are always deducted from the account at
    period close; use the optional negative factor or leave it fixed at `1.0`.
    Choose **English** or **Deutsch** in the **Language** setting to switch the
    interface; the choice is saved with the current data file.
-2. In **Time log**, click a date cell under **Start**, **End**, **Break**,
+2. In **Time log**, switch between **Week**, **Month**, and **Year**. The week
+   view shows one Monday–Sunday week. The month view is a continuous,
+   vertically scrollable day list that extends across month boundaries. The
+   year view shows all twelve months; click a date to see its time entry,
+   worked time, target, difference, and overtime below the calendar. Its color
+   legend distinguishes recorded days, vacation, holidays, weekends, and
+   excluded days.
+3. In the day list, click a date cell under **Start**, **End**, **Break**,
    **Target**, **Hours ×**, or **OT ×** and edit it in place. Press **Enter** to
    save or **Esc** to cancel. Start and end can be entered separately; the
    worked-time cell shows **Incomplete** until both are valid.
-3. Enter start/end in 24-hour `HH:MM` format. Break is whole minutes. Target
+4. Enter start/end in 24-hour `HH:MM` format. Break is whole minutes. Target
    accepts hours such as `6.5` or a duration such as `06:30`; entering `0`
    sets no target. Clear a target cell to restore the normal schedule.
-4. **Hours ×** is the day-specific work multiplier; **OT ×** overrides the
+5. **Hours ×** is the day-specific work multiplier; **OT ×** overrides the
    overtime credit factor for that date. Clear either cell to use its default.
    For example, a work factor of `1.5` makes one worked hour count as 1.5 hours
    in the period comparison. Use **Clear selected day(s)** to remove entries
@@ -48,23 +56,29 @@ if you want to keep the example unchanged.
 Hover over any column heading for a description of that value.
 
 Use **Ctrl**/**Shift** to select multiple days and **Ctrl+A** to select all
-days in the displayed month. Right-click a selected day to exclude it from the
+days currently displayed in the list. Right-click a selected day to exclude it from the
 calculation, mark it as vacation, or restore normal counting. An excluded day
 contributes neither target nor worked time. A vacation day contributes the
 configured standard-day hours as both target and work, so it does not
-create overtime or a shortfall by itself. Vacation days are highlighted in
-green and bold in the time log, with **Vacation** shown in the day-type column.
+create overtime or a shortfall by itself. Those standard-day hours appear in
+the **Worked** and **Target** columns, while start and end times remain blank.
+Vacation days are highlighted in light blue and bold in the time log, with
+**Vacation** shown in the day-type column. Each vacation day counts as the
+configured standard-day hours. In **Defaults & overtime**, enter the current
+year's entitlement and any carryover from the previous year; the settings show
+vacation days used and remaining.
+Vacation usage is counted by calendar year.
 To apply one value to several cells, Ctrl-click cells in the same editable
 column, then press **Enter**.
 An unentered scheduled day counts as zero worked hours; if that was not a
 working day, exclude it or mark it as vacation.
 
-The **Account flow** tab shows daily differences accumulating inside each
-week/month, the factor applied at period close, and the resulting account
-balance. Open periods are shown as provisional and are not posted until they
-end. Positive hours use the applicable per-day overtime factors; a negative
-period result is multiplied by the negative-hours factor (or `1.0`) and
-deducted. The account can go below zero.
+The daily **OT share** and **OT credited** columns show the overtime
+calculation. The accumulated account balance is shown below the day list.
+Positive hours use the applicable per-day overtime factors; a negative period
+result is multiplied by the negative-hours factor (or `1.0`) and deducted.
+Open periods remain provisional until they end, and the account can go below
+zero.
 
 The date format in the log is `DD-MM-YYYY`. Weekends and nationwide Austrian
 public holidays have no default target; a date-specific target can override

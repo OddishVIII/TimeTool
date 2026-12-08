@@ -260,6 +260,15 @@ def format_duration(minutes: int, signed: bool = False) -> str:
     return f"{sign}{hours}:{remainder:02d}"
 
 
+def vacation_days_used(records: Mapping[str, Mapping], year: int) -> int:
+    """Count vacation-marked calendar days in a year."""
+    return sum(
+        1
+        for day_key, record in records.items()
+        if date.fromisoformat(day_key).year == year and record.get("day_status") == "vacation"
+    )
+
+
 def parse_duration(value: str) -> int:
     """Parse a signed H:MM duration into minutes."""
     text = value.strip()

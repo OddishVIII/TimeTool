@@ -92,8 +92,7 @@
     },
     "2026-12-17": {
       "start": "08:30",
-      "end": "17:00",
-      "lunch_minutes": null
+      "end": "17:00"
     },
     "2026-12-18": {
       "start": "08:30",
@@ -163,5 +162,6 @@
       "final_minutes": 2640,
       "calculated_minutes": 2970
     }
-  }
+  },
+  "vacation_entitlements": {}
 }

@@ -18,6 +18,7 @@ from .domain import (
     record_worked_minutes,
     summarize_day,
     summarize_period,
+    vacation_days_used,
 )
 from .holidays import austrian_holidays
 from .i18n import translate, translate_error
@@ -38,6 +39,14 @@ class TimeTrackerApp:
         self._header_tooltip_window = None
         self._header_tooltip_column = None
         self._multi_cell_selection = []
+        self.view_mode = "month"
+        self._table_refreshing = False
+        self._extending_month_days = False
+        self._month_extension_scheduled = False
+        self._user_scrolling = False
+        self._scroll_start = None
+        self._scroll_end = None
+        self._visible_day_summaries = {}
         today = date.today()
         self.year, self.month = today.year, today.month
         self.selected_day = today
@@ -81,7 +90,7 @@ class TimeTrackerApp:
                         font=("Segoe UI", 9, "bold"), padding=(5, 7))
         style.map("Treeview.Heading", background=[("active", "#c1cdd7")])
         style.configure(
-            "AccountSummary.TLabel", background="#d8e1e7", foreground=NAVY,
+            "DaySummary.TLabel", background="#d8e1e7", foreground=NAVY,
             padding=(10, 8), font=("Segoe UI", 10, "bold"),
         )
         style.configure("TLabelframe", background=APP_BG, foreground=NAVY)
@@ -109,12 +118,9 @@ class TimeTrackerApp:
         self.notebook.pack(fill="both", expand=True)
         self.log_tab = ttk.Frame(self.notebook, padding=12)
         self.settings_tab = ttk.Frame(self.notebook, padding=16)
-        self.account_tab = ttk.Frame(self.notebook, padding=16)
         self.notebook.add(self.log_tab, text=self.t("time_log"))
-        self.notebook.add(self.account_tab, text=self.t("account_tab"))
         self.notebook.add(self.settings_tab, text=self.t("defaults_tab"))
         self._build_log_tab()
-        self._build_account_tab()
         self._build_settings_tab()
         self.file_label = ttk.Label(self._shell, style="Subtitle.TLabel", anchor="w")
         self.file_label.pack(fill="x", pady=(8, 0))
@@ -124,23 +130,32 @@ class TimeTrackerApp:
         navigation = ttk.Frame(self.log_tab)
         navigation.pack(fill="x", pady=(0, 9))
         ttk.Button(navigation, text=self.t("previous"),
-                   command=lambda: self._change_month(-1)).pack(side="left")
+                   command=lambda: self._navigate_period(-1)).pack(side="left")
         self.month_label = ttk.Label(navigation, style="Title.TLabel", font=("Segoe UI", 15, "bold"))
-        self.month_label.pack(side="left", expand=True)
+        self.month_label.pack(side="left", expand=True, padx=10)
+        self.view_mode_var = tk.StringVar(value=self.view_mode)
+        for mode in ("week", "month", "year"):
+            ttk.Radiobutton(
+                navigation,
+                text=self.t(f"view_{mode}"),
+                value=mode,
+                variable=self.view_mode_var,
+                command=self._change_view_mode,
+            ).pack(side="left", padx=3)
         ttk.Button(navigation, text=self.t("next"),
-                   command=lambda: self._change_month(1)).pack(side="right")
+                   command=lambda: self._navigate_period(1)).pack(side="right")
 
         columns = (
             "date", "day", "status", "start", "end", "break",
             "worked", "target", "work_factor", "overtime_factor",
             "difference", "overtime", "credited",
         )
-        table_frame = ttk.Frame(self.log_tab)
-        table_frame.pack(fill="both", expand=True)
+        self.table_frame = ttk.Frame(self.log_tab)
+        self.table_frame.pack(fill="both", expand=True)
         self.table = ttk.Treeview(
-            table_frame, columns=columns, show="headings", height=17, selectmode="extended",
+            self.table_frame, columns=columns, show="headings", height=17, selectmode="extended",
             xscrollcommand=lambda first, last: horizontal_scrollbar.set(first, last),
-            yscrollcommand=lambda first, last: vertical_scrollbar.set(first, last),
+            yscrollcommand=self._on_day_table_yview,
         )
         heading_keys = {
             "date": "date", "day": "weekday", "status": "day_type", "start": "start",
@@ -159,19 +174,38 @@ class TimeTrackerApp:
         self.table.tag_configure("special", background="#eee7d9", foreground="#6c542c")
         self.table.tag_configure("today", background="#d0e4df", foreground="#28594f")
         self.table.tag_configure(
-            "vacation", background="#c6e3cf", foreground="#244f38",
+            "vacation", background="#d1e8f5", foreground="#244f63",
             font=("Segoe UI", 9, "bold"),
         )
         self.table.tag_configure("excluded", background="#e1e4e6", foreground="#66717b")
-        vertical_scrollbar = ttk.Scrollbar(table_frame, orient="vertical", command=self.table.yview)
-        horizontal_scrollbar = ttk.Scrollbar(table_frame, orient="horizontal", command=self.table.xview)
+        vertical_scrollbar = ttk.Scrollbar(
+            self.table_frame, orient="vertical", command=self._scroll_day_table,
+        )
+        horizontal_scrollbar = ttk.Scrollbar(
+            self.table_frame, orient="horizontal", command=self.table.xview,
+        )
+        self.vertical_scrollbar = vertical_scrollbar
         self.table.grid(row=0, column=0, sticky="nsew")
         vertical_scrollbar.grid(row=0, column=1, sticky="ns")
         horizontal_scrollbar.grid(row=1, column=0, sticky="ew")
-        table_frame.rowconfigure(0, weight=1)
-        table_frame.columnconfigure(0, weight=1)
+        self.table_frame.rowconfigure(0, weight=1)
+        self.table_frame.columnconfigure(0, weight=1)
         self.table.bind("<<TreeviewSelect>>", self._on_select)
         self.table.bind("<Button-1>", self._on_table_click)
+        self.day_context_menu = tk.Menu(self.root, tearoff=False)
+        self.day_context_menu.add_command(
+            label=self.t("exclude_day"),
+            command=lambda: self._set_selected_day_status("excluded"),
+        )
+        self.day_context_menu.add_command(
+            label=self.t("mark_vacation"),
+            command=lambda: self._set_selected_day_status("vacation"),
+        )
+        self.day_context_menu.add_separator()
+        self.day_context_menu.add_command(
+            label=self.t("count_day"),
+            command=lambda: self._set_selected_day_status(None),
+        )
         self.edit_instructions = ttk.Label(
             self.log_tab,
             text=self.t("edit_instructions"),
@@ -186,8 +220,36 @@ class TimeTrackerApp:
         self.table.bind("<Control-A>", self._select_all_days, add="+")
         self.table.bind("<Return>", self._batch_edit_selected_cells, add="+")
         self.table.bind("<Escape>", self._clear_multi_cell_selection, add="+")
+        self.table.bind("<MouseWheel>", self._on_mousewheel, add="+")
+
+        self.year_view_frame = ttk.Frame(self.log_tab)
+        self.year_calendar_frame = ttk.Frame(self.year_view_frame)
+        self.year_calendar_frame.pack(fill="both", expand=True)
+        self.year_legend_frame = ttk.Frame(self.year_view_frame)
+        self.year_legend_frame.pack(anchor="w", pady=(5, 0))
+        for key, color in (
+            ("legend_entry", "#cce8d5"),
+            ("legend_vacation", "#d1e8f5"),
+            ("legend_holiday", "#f5dfb8"),
+            ("legend_weekend", "#eceff2"),
+            ("legend_excluded", "#d9dde1"),
+        ):
+            item = ttk.Frame(self.year_legend_frame)
+            item.pack(side="left", padx=(0, 10))
+            tk.Label(item, text=" ", background=color, width=2).pack(side="left", padx=(0, 4))
+            ttk.Label(item, text=self.t(key), font=("Segoe UI", 8)).pack(side="left")
+        self.year_summary_label = ttk.Label(
+            self.year_view_frame,
+            style="DaySummary.TLabel",
+            anchor="w",
+            justify="left",
+            wraplength=1100,
+        )
+        self.year_summary_label.pack(fill="x", pady=(10, 0))
+        self.year_day_buttons = {}
 
         summary = ttk.Frame(self.log_tab, padding=(2, 10))
+        self.period_summary_frame = summary
         summary.pack(fill="x")
         self.total_label = ttk.Label(summary, font=("Segoe UI", 10, "bold"))
         self.total_label.pack(side="left")
@@ -218,6 +280,33 @@ class TimeTrackerApp:
             wraplength=1120,
             justify="left",
         ).pack(anchor="w", pady=(0, 10))
+        vacation_frame = ttk.LabelFrame(
+            self.account_tab, text=self.t("vacation_balance_title"), padding=(10, 6),
+        )
+        vacation_frame.pack(fill="x", pady=(0, 10))
+        self.vacation_year_label = ttk.Label(vacation_frame, font=("Segoe UI", 9, "bold"))
+        self.vacation_year_label.grid(row=0, column=0, rowspan=2, sticky="w", padx=(0, 16))
+        ttk.Label(vacation_frame, text=self.t("annual_vacation")).grid(
+            row=0, column=1, sticky="w",
+        )
+        self.annual_vacation_var = tk.StringVar()
+        ttk.Entry(vacation_frame, textvariable=self.annual_vacation_var, width=7).grid(
+            row=0, column=2, padx=(6, 14),
+        )
+        ttk.Label(vacation_frame, text=self.t("vacation_carryover")).grid(
+            row=0, column=3, sticky="w",
+        )
+        self.vacation_carryover_var = tk.StringVar()
+        ttk.Entry(vacation_frame, textvariable=self.vacation_carryover_var, width=7).grid(
+            row=0, column=4, padx=(6, 14),
+        )
+        ttk.Button(
+            vacation_frame,
+            text=self.t("save_vacation"),
+            command=self._save_vacation_entitlement,
+        ).grid(row=0, column=5, padx=(0, 14))
+        self.vacation_usage_label = ttk.Label(vacation_frame, font=("Segoe UI", 9, "bold"))
+        self.vacation_usage_label.grid(row=1, column=1, columnspan=5, sticky="w", pady=(4, 0))
         self.account_balance_label = ttk.Label(
             self.account_tab, style="AccountSummary.TLabel", anchor="w",
         )
@@ -273,6 +362,18 @@ class TimeTrackerApp:
         self.account_table.tag_configure(
             "debit", background="#ead5d0", foreground="#713b34", font=("Segoe UI", 9, "bold"),
         )
+        self.account_table.tag_configure(
+            "period_close_positive", background="#b8d7c8", foreground="#214f3f",
+            font=("Segoe UI", 9, "bold"),
+        )
+        self.account_table.tag_configure(
+            "period_close_negative", background="#e4c2b9", foreground="#71372f",
+            font=("Segoe UI", 9, "bold"),
+        )
+        self.account_table.tag_configure(
+            "period_close_neutral", background="#d6e0e7", foreground=NAVY,
+            font=("Segoe UI", 9, "bold"),
+        )
         self.account_table.tag_configure("outside_month", foreground="#778391")
         vertical_scrollbar = ttk.Scrollbar(
             table_frame, orient="vertical", command=self.account_table.yview,
@@ -293,7 +394,7 @@ class TimeTrackerApp:
         self.hours_vars = {}
         for row, name in enumerate(self.t("weekday_names").split("|"), start=1):
             weekday = row - 1
-            ttk.Label(self.settings_tab, text=name).grid(row=row, column=0, sticky="w", pady=4)
+            ttk.Label(self.settings_tab, text=name).grid(row=row, column=0, sticky="w", pady=1)
             value = self.store.data["weekly_hours"].get(str(weekday), 0)
             variable = tk.StringVar(value=str(value))
             self.hours_vars[str(weekday)] = variable
@@ -303,24 +404,24 @@ class TimeTrackerApp:
                           style="Subtitle.TLabel").grid(row=row, column=2, sticky="w")
 
         row = 9
-        ttk.Separator(self.settings_tab).grid(row=row, column=0, columnspan=3, sticky="ew", pady=14)
+        ttk.Separator(self.settings_tab).grid(row=row, column=0, columnspan=3, sticky="ew", pady=7)
         ttk.Label(self.settings_tab, text=self.t("default_lunch")).grid(
-            row=row + 1, column=0, sticky="w", pady=4)
+            row=row + 1, column=0, sticky="w", pady=1)
         self.lunch_var = tk.StringVar()
         ttk.Entry(self.settings_tab, textvariable=self.lunch_var, width=10).grid(
             row=row + 1, column=1, padx=10)
         ttk.Label(self.settings_tab, text=self.t("standard_day")).grid(
-            row=row + 2, column=0, sticky="w", pady=4)
+            row=row + 2, column=0, sticky="w", pady=1)
         self.standard_day_var = tk.StringVar()
         ttk.Entry(self.settings_tab, textvariable=self.standard_day_var, width=10).grid(
             row=row + 2, column=1, padx=10)
         ttk.Label(self.settings_tab, text=self.t("default_factor")).grid(
-            row=row + 3, column=0, sticky="w", pady=4)
+            row=row + 3, column=0, sticky="w", pady=1)
         self.factor_var = tk.StringVar()
         ttk.Entry(self.settings_tab, textvariable=self.factor_var, width=10).grid(
             row=row + 3, column=1, padx=10)
         ttk.Label(self.settings_tab, text=self.t("negative_factor")).grid(
-            row=row + 4, column=0, sticky="w", pady=4)
+            row=row + 4, column=0, sticky="w", pady=1)
         self.negative_factor_var = tk.StringVar()
         self.negative_factor_entry = ttk.Entry(
             self.settings_tab, textvariable=self.negative_factor_var, width=10,
@@ -334,7 +435,7 @@ class TimeTrackerApp:
             command=self._update_negative_factor_state,
         ).grid(row=row + 4, column=2, sticky="w", padx=10)
         ttk.Label(self.settings_tab, text=self.t("period")).grid(
-            row=row + 5, column=0, sticky="w", pady=4)
+            row=row + 5, column=0, sticky="w", pady=1)
         self.period_var = tk.StringVar()
         self.period_combo = ttk.Combobox(
             self.settings_tab,
@@ -345,7 +446,7 @@ class TimeTrackerApp:
         )
         self.period_combo.grid(row=row + 5, column=1, columnspan=2, sticky="w", padx=10)
         ttk.Label(self.settings_tab, text=self.t("language")).grid(
-            row=row + 6, column=0, sticky="w", pady=4)
+            row=row + 6, column=0, sticky="w", pady=1)
         self.language_var = tk.StringVar()
         self.language_combo = ttk.Combobox(
             self.settings_tab,
@@ -357,13 +458,42 @@ class TimeTrackerApp:
         self.language_combo.grid(row=row + 6, column=1, columnspan=2, sticky="w", padx=10)
         self.language_combo.bind("<<ComboboxSelected>>", self._change_language)
         ttk.Button(self.settings_tab, text=self.t("save_defaults"), style="Accent.TButton",
-                   command=self._save_settings).grid(row=row + 7, column=0, sticky="w", pady=16)
+                   command=self._save_settings).grid(row=row + 7, column=0, sticky="w", pady=8)
+        vacation_frame = ttk.LabelFrame(
+            self.settings_tab, text=self.t("vacation_balance_title"), padding=(10, 6),
+        )
+        vacation_frame.grid(
+            row=row + 8, column=0, columnspan=3, sticky="ew", pady=(4, 8),
+        )
+        self.vacation_year_label = ttk.Label(vacation_frame, font=("Segoe UI", 9, "bold"))
+        self.vacation_year_label.grid(row=0, column=0, rowspan=2, sticky="w", padx=(0, 16))
+        ttk.Label(vacation_frame, text=self.t("annual_vacation")).grid(
+            row=0, column=1, sticky="w",
+        )
+        self.annual_vacation_var = tk.StringVar()
+        ttk.Entry(vacation_frame, textvariable=self.annual_vacation_var, width=7).grid(
+            row=0, column=2, padx=(6, 14),
+        )
+        ttk.Label(vacation_frame, text=self.t("vacation_carryover")).grid(
+            row=0, column=3, sticky="w",
+        )
+        self.vacation_carryover_var = tk.StringVar()
+        ttk.Entry(vacation_frame, textvariable=self.vacation_carryover_var, width=7).grid(
+            row=0, column=4, padx=(6, 14),
+        )
+        ttk.Button(
+            vacation_frame,
+            text=self.t("save_vacation"),
+            command=self._save_vacation_entitlement,
+        ).grid(row=0, column=5, padx=(0, 14))
+        self.vacation_usage_label = ttk.Label(vacation_frame, font=("Segoe UI", 9, "bold"))
+        self.vacation_usage_label.grid(row=1, column=1, columnspan=5, sticky="w", pady=(4, 0))
         ttk.Label(
             self.settings_tab,
             text=self.t("settings_help"),
             wraplength=850,
             justify="left",
-        ).grid(row=row + 8, column=0, columnspan=3, sticky="w", pady=(12, 0))
+        ).grid(row=row + 9, column=0, columnspan=3, sticky="w", pady=(4, 0))
         self._update_negative_factor_state()
 
     def _sync_settings(self) -> None:
@@ -380,6 +510,7 @@ class TimeTrackerApp:
             else self.t("calendar_week")
         )
         self.language_var.set(self.t("english") if self.language == "en" else self.t("german"))
+        self._sync_vacation_balance()
 
     def _settings_form_values(self) -> dict:
         return {
@@ -390,10 +521,14 @@ class TimeTrackerApp:
             "negative_factor": self.negative_factor_var.get(),
             "use_negative_factor": self.negative_factor_enabled_var.get(),
             "period": "month" if self.period_var.get() == self.t("calendar_month") else "week",
+            "annual_vacation": self.annual_vacation_var.get(),
+            "vacation_carryover": self.vacation_carryover_var.get(),
         }
 
     def _rebuild_ui(self, settings: dict | None = None) -> None:
         self._hide_header_tooltip()
+        if hasattr(self, "day_context_menu"):
+            self.day_context_menu.destroy()
         self._shell.destroy()
         self._build_ui()
         self._sync_settings()
@@ -405,6 +540,8 @@ class TimeTrackerApp:
             self.factor_var.set(settings["factor"])
             self.negative_factor_var.set(settings["negative_factor"])
             self.negative_factor_enabled_var.set(settings["use_negative_factor"])
+            self.annual_vacation_var.set(settings["annual_vacation"])
+            self.vacation_carryover_var.set(settings["vacation_carryover"])
             self._update_negative_factor_state()
             self.period_var.set(
                 self.t("calendar_month") if settings["period"] == "month"
@@ -599,89 +736,427 @@ class TimeTrackerApp:
         )
         return daily_summaries, calculated_balances, final_balances, period_summaries
 
+    def _daily_summaries_for_range(self, first: date, last: date) -> dict[date, DaySummary]:
+        summaries = {}
+        standard_day = round(self.store.data["standard_day_hours"] * 60)
+        negative_factor = (
+            self.store.data["negative_overtime_factor"]
+            if self.store.data["use_negative_overtime_factor"] else 1.0
+        )
+        if self.store.data["overtime_period"] == "month":
+            cursor = date(first.year, first.month, 1)
+            while cursor <= last:
+                period_first, period_last = self._month_range(cursor.year, cursor.month)
+                entries = [
+                    (period_first + timedelta(days=offset), None)
+                    for offset in range((period_last - period_first).days + 1)
+                ]
+                entries = [
+                    (day, self.store.data["records"].get(day.isoformat()))
+                    for day, _ in entries
+                ]
+                holidays = set()
+                for year in {day.year for day, _ in entries}:
+                    holidays.update(austrian_holidays(year))
+                summary = summarize_period(
+                    entries,
+                    self.store.data["weekly_hours"],
+                    holidays,
+                    self.store.data["overtime_factor"],
+                    self.store.data["default_lunch_minutes"],
+                    negative_factor,
+                    standard_day,
+                )
+                summaries.update(summary.days)
+                cursor = date(
+                    cursor.year + (cursor.month == 12),
+                    1 if cursor.month == 12 else cursor.month + 1,
+                    1,
+                )
+        else:
+            cursor = first - timedelta(days=first.weekday())
+            while cursor <= last:
+                entries = []
+                holidays = set()
+                for offset in range(7):
+                    day = cursor + timedelta(days=offset)
+                    entries.append((day, self.store.data["records"].get(day.isoformat())))
+                    holidays.update(austrian_holidays(day.year))
+                summary = summarize_period(
+                    entries,
+                    self.store.data["weekly_hours"],
+                    holidays,
+                    self.store.data["overtime_factor"],
+                    self.store.data["default_lunch_minutes"],
+                    negative_factor,
+                    standard_day,
+                )
+                summaries.update(summary.days)
+                cursor += timedelta(days=7)
+        return summaries
+
+    def _day_row(self, day: date, summary: DaySummary) -> tuple[tuple, tuple[str, ...]]:
+        key = day.isoformat()
+        record = self.store.data["records"].get(key)
+        holiday_name = austrian_holidays(day.year, self.language).get(day)
+        weekend = day.weekday() >= 5
+        day_status = record.get("day_status") if record else None
+        if day_status == "excluded":
+            status = self.t("excluded")
+        elif day_status == "vacation":
+            status = self.t("vacation_holiday", holiday=holiday_name) if holiday_name else self.t("vacation")
+        else:
+            status = holiday_name or (self.t("weekend") if weekend else self.t("workday"))
+        start = record.get("start", "") if record else ""
+        end = record.get("end", "") if record else ""
+        lunch = record.get("lunch_minutes") if record else None
+        has_time_entry = bool(start or end)
+        has_complete_interval = bool(start and end)
+        lunch_label = (
+            str(lunch if lunch is not None else self.store.data["default_lunch_minutes"])
+            if record and has_time_entry else ""
+        )
+        values = (
+            day.strftime("%d-%m-%Y"),
+            self.t("weekday_names").split("|")[day.weekday()],
+            status,
+            start,
+            end,
+            lunch_label,
+            format_duration(summary.worked_minutes) if (
+                has_complete_interval or day_status in ("excluded", "vacation")
+            ) else (
+                self.t("incomplete") if has_time_entry else format_duration(0)
+            ),
+            format_duration(summary.target_minutes),
+            f"{float(record.get('work_factor', 1.0) if record else 1.0):g}",
+            f"{float(record.get('overtime_factor', self.store.data['overtime_factor']) if record else self.store.data['overtime_factor']):g}",
+            format_duration(summary.difference_minutes, signed=True),
+            format_duration(summary.overtime_minutes),
+            format_duration(summary.credited_overtime_minutes),
+        )
+        tags = []
+        if day_status == "excluded":
+            tags.append("excluded")
+        elif day_status == "vacation":
+            tags.append("vacation")
+        elif weekend or holiday_name:
+            tags.append("special")
+        if day == date.today():
+            tags.append("today")
+        return values, tuple(tags)
+
+    def _insert_day_row(self, day: date, summary: DaySummary, index="end") -> None:
+        values, tags = self._day_row(day, summary)
+        self.table.insert("", index, iid=day.isoformat(), values=values, tags=tags)
+
+    def _on_day_table_yview(self, first: str, last: str) -> None:
+        self.vertical_scrollbar.set(first, last)
+        if (
+            self.view_mode != "month"
+            or self._table_refreshing
+            or self._extending_month_days
+            or self._month_extension_scheduled
+            or not self._user_scrolling
+        ):
+            return
+        self._schedule_month_extension(first, last)
+
+    def _schedule_month_extension(self, first: float, last: float) -> None:
+        if self.view_mode != "month" or self._month_extension_scheduled:
+            return
+        if float(first) <= 0.01:
+            direction = -1
+        elif float(last) >= 0.99:
+            direction = 1
+        else:
+            return
+        self._month_extension_scheduled = True
+        self.root.after_idle(lambda: self._extend_month_days(direction))
+
+    def _scroll_day_table(self, *args) -> None:
+        self._user_scrolling = True
+        try:
+            self.table.yview(*args)
+            self._schedule_month_extension(*self.table.yview())
+        finally:
+            self._user_scrolling = False
+
+    def _on_mousewheel(self, event) -> str:
+        self._user_scrolling = True
+        try:
+            self.table.yview_scroll(int(-event.delta / 120), "units")
+            self._schedule_month_extension(*self.table.yview())
+        finally:
+            self._user_scrolling = False
+        return "break"
+
+    def _extend_month_days(self, direction: int) -> None:
+        self._month_extension_scheduled = False
+        if self.view_mode != "month":
+            return
+        self._extending_month_days = True
+        try:
+            if direction < 0:
+                first_month = self._add_months(self._scroll_start, -1)
+                first_month = date(first_month.year, first_month.month, 1)
+                previous_last = self._scroll_start - timedelta(days=1)
+                days = [
+                    first_month + timedelta(days=offset)
+                    for offset in range((previous_last - first_month).days + 1)
+                ]
+                summaries = self._daily_summaries_for_range(days[0], days[-1])
+                self._visible_day_summaries.update(summaries)
+                for day in reversed(days):
+                    self._insert_day_row(day, summaries[day], 0)
+                self._scroll_start = first_month
+                self.table.yview_scroll(len(days), "units")
+            else:
+                next_month = self._add_months(self._scroll_end, 1)
+                next_month = date(next_month.year, next_month.month, 1)
+                _, next_last = self._month_range(next_month.year, next_month.month)
+                days = [
+                    next_month + timedelta(days=offset)
+                    for offset in range((next_last - next_month).days + 1)
+                ]
+                summaries = self._daily_summaries_for_range(days[0], days[-1])
+                self._visible_day_summaries.update(summaries)
+                for day in days:
+                    self._insert_day_row(day, summaries[day])
+                self._scroll_end = next_last
+        finally:
+            self._extending_month_days = False
+
+    def _add_months(self, day: date, offset: int) -> date:
+        index = day.year * 12 + day.month - 1 + offset
+        year, month_index = divmod(index, 12)
+        month = month_index + 1
+        return date(year, month, min(day.day, calendar.monthrange(year, month)[1]))
+
     def _refresh_month(self) -> None:
         self._multi_cell_selection.clear()
         self._update_cell_selection_label()
-        month_name = self.t("month_names").split("|")[self.month - 1]
-        weekday_names = self.t("weekday_names").split("|")
-        self.month_label.configure(text=f"{month_name} {self.year}")
-        for item in self.table.get_children():
-            self.table.delete(item)
-        _, last = self._month_range(self.year, self.month)
-        holidays = austrian_holidays(self.year, self.language)
-        daily_summaries, calculated, final, periods = self._period_summaries_for_month()
-        month_worked = month_target = month_weighted = 0
-        selected_iid = None
-        for day_number in range(1, last.day + 1):
-            current = date(self.year, self.month, day_number)
-            key = current.isoformat()
-            record = self.store.data["records"].get(key)
-            holiday_name = holidays.get(current)
-            weekend = current.weekday() >= 5
-            day_status = record.get("day_status") if record else None
-            if day_status == "excluded":
-                status = self.t("excluded")
-            elif day_status == "vacation":
-                status = self.t("vacation_holiday", holiday=holiday_name) if holiday_name else self.t("vacation")
-            else:
-                status = holiday_name or (self.t("weekend") if weekend else self.t("workday"))
-            summary = daily_summaries.get(current)
-            if summary is None:
-                summary = summarize_day(
-                    current, record, self.store.data["weekly_hours"], bool(holiday_name),
-                    self.store.data["overtime_factor"], self.store.data["default_lunch_minutes"],
-                    standard_day_minutes=round(self.store.data["standard_day_hours"] * 60),
-                )
-            month_worked += summary.worked_minutes
-            month_target += summary.target_minutes
-            month_weighted += summary.weighted_work_minutes
-            start = record.get("start", "") if record else ""
-            end = record.get("end", "") if record else ""
-            lunch = record.get("lunch_minutes") if record else None
-            has_time_entry = bool(start or end)
-            has_complete_interval = bool(start and end)
-            lunch_label = (
-                str(lunch if lunch is not None else self.store.data["default_lunch_minutes"])
-                if record and has_time_entry else ""
-            )
-            values = (
-                current.strftime("%d-%m-%Y"), weekday_names[current.weekday()], status,
-                start, end, lunch_label,
-                format_duration(summary.worked_minutes) if (
-                    has_complete_interval or day_status in ("excluded", "vacation")
-                ) else (
-                    self.t("incomplete") if has_time_entry else format_duration(0)
-                ),
-                format_duration(summary.target_minutes),
-                f"{float(record.get('work_factor', 1.0) if record else 1.0):g}",
-                f"{float(record.get('overtime_factor', self.store.data['overtime_factor']) if record else self.store.data['overtime_factor']):g}",
-                format_duration(summary.difference_minutes, signed=True),
-                format_duration(summary.overtime_minutes),
-                format_duration(summary.credited_overtime_minutes),
-            )
-            tags = []
-            if day_status == "excluded":
-                tags.append("excluded")
-            elif day_status == "vacation":
-                tags.append("vacation")
-            elif weekend or holiday_name:
-                tags.append("special")
-            if current == date.today():
-                tags.append("today")
-            iid = self.table.insert("", "end", values=values, tags=tuple(tags))
-            if current == self.selected_day:
-                selected_iid = iid
+        if self.view_mode == "year":
+            self.table_frame.pack_forget()
+            self.edit_instructions.pack_forget()
+            self.period_summary_frame.pack_forget()
+            self.year_view_frame.pack(fill="both", expand=True)
+            self._refresh_year_calendar()
+            self._sync_vacation_balance()
+            return
 
+        self.year_view_frame.pack_forget()
+        self.table_frame.pack_forget()
+        self.edit_instructions.pack_forget()
+        self.period_summary_frame.pack_forget()
+        self.table_frame.pack(fill="both", expand=True)
+        self.edit_instructions.pack(anchor="w", pady=(5, 0))
+        self.period_summary_frame.pack(fill="x")
+
+        if self.view_mode == "week":
+            first = self.selected_day - timedelta(days=self.selected_day.weekday())
+            last = first + timedelta(days=6)
+            days = [
+                first + timedelta(days=offset)
+                for offset in range(7)
+            ]
+        else:
+            first, last = self._month_range(self.year, self.month)
+            anchor = (first.year, first.month)
+            if getattr(self, "_scroll_anchor", None) != anchor:
+                start = self._add_months(first, -2)
+                self._scroll_start = date(start.year, start.month, 1)
+                end = self._add_months(first, 2)
+                _, self._scroll_end = self._month_range(end.year, end.month)
+                self._scroll_anchor = anchor
+            first, last = self._scroll_start, self._scroll_end
+            days = [
+                first + timedelta(days=offset)
+                for offset in range((last - first).days + 1)
+            ]
+        self._update_navigation_title()
+        self._visible_day_summaries = self._daily_summaries_for_range(first, last)
+        self._table_refreshing = True
+        try:
+            for item in self.table.get_children():
+                self.table.delete(item)
+            for day in days:
+                self._insert_day_row(day, self._visible_day_summaries[day])
+        finally:
+            self._table_refreshing = False
+        selected_iid = self.selected_day.isoformat()
+        self.table.selection_remove(self.table.selection())
+        if self.table.exists(selected_iid):
+            self.table.selection_set(selected_iid)
+            self.table.see(selected_iid)
+        self._update_period_summary()
+        self._sync_vacation_balance()
+
+    def _refresh_year_calendar(self) -> None:
+        self._update_navigation_title()
+        for child in self.year_calendar_frame.winfo_children():
+            child.destroy()
+        self.year_day_buttons.clear()
+        first = date(self.year, 1, 1)
+        last = date(self.year, 12, 31)
+        summaries = self._daily_summaries_for_range(first, last)
+        weekday_short = self.t("weekday_short").split("|")
+        for column in range(3):
+            self.year_calendar_frame.columnconfigure(column, weight=1, uniform="year_month")
+        for row in range(4):
+            self.year_calendar_frame.rowconfigure(row, weight=1, uniform="year_month")
+        for month in range(1, 13):
+            month_frame = ttk.Frame(self.year_calendar_frame, padding=2)
+            month_frame.grid(
+                row=(month - 1) // 3,
+                column=(month - 1) % 3,
+                sticky="nsew",
+                padx=3,
+                pady=2,
+            )
+            ttk.Label(
+                month_frame,
+                text=self.t("month_names").split("|")[month - 1],
+                font=("Segoe UI", 9, "bold"),
+                foreground=NAVY,
+            ).grid(row=0, column=0, columnspan=7, pady=(0, 2))
+            for weekday, name in enumerate(weekday_short):
+                ttk.Label(
+                    month_frame, text=name, anchor="center",
+                    font=("Segoe UI", 7, "bold"),
+                ).grid(row=1, column=weekday, sticky="nsew")
+            first_day, last_day = self._month_range(self.year, month)
+            for day_number in range(1, last_day.day + 1):
+                current = date(self.year, month, day_number)
+                record = self.store.data["records"].get(current.isoformat(), {})
+                holiday = current in austrian_holidays(self.year, self.language)
+                background = self._year_day_color(current, record, holiday)
+                button = tk.Button(
+                    month_frame,
+                    text=str(day_number),
+                    width=2,
+                    height=1,
+                    padx=0,
+                    pady=0,
+                    background=background,
+                    activebackground=background,
+                    foreground=NAVY,
+                    relief="sunken" if current == self.selected_day else "flat",
+                    borderwidth=0,
+                    highlightthickness=0,
+                    font=("Segoe UI", 7),
+                    command=lambda day=current: self._select_year_day(day),
+                )
+                button.grid(
+                    row=2 + (first_day.weekday() + day_number - 1) // 7,
+                    column=(first_day.weekday() + day_number - 1) % 7,
+                    sticky="nsew",
+                    padx=1,
+                    pady=0,
+                )
+                self.year_day_buttons[current] = button
+        self._visible_day_summaries = summaries
+        self._update_year_day_summary()
+
+    def _year_day_color(self, day: date, record: dict, holiday: bool) -> str:
+        status = record.get("day_status")
+        if status == "vacation":
+            return "#d1e8f5"
+        if status == "excluded":
+            return "#d9dde1"
+        if record:
+            return "#cce8d5"
+        if holiday:
+            return "#f5dfb8"
+        if day.weekday() >= 5:
+            return "#eceff2"
+        return "#f7f8f9"
+
+    def _select_year_day(self, day: date) -> None:
+        previous = self.selected_day
+        self.selected_day = day
+        self.year, self.month = day.year, day.month
+        if previous in self.year_day_buttons:
+            self.year_day_buttons[previous].configure(relief="flat")
+        self.year_day_buttons[day].configure(relief="sunken")
+        self._update_navigation_title()
+        self._update_year_day_summary()
+        self._sync_vacation_balance()
+
+    def _update_year_day_summary(self) -> None:
+        day = self.selected_day
+        record = self.store.data["records"].get(day.isoformat(), {})
+        holiday = austrian_holidays(day.year, self.language).get(day)
+        status = (
+            self.t("vacation_holiday", holiday=holiday) if record.get("day_status") == "vacation" and holiday
+            else self.t("vacation") if record.get("day_status") == "vacation"
+            else self.t("excluded") if record.get("day_status") == "excluded"
+            else holiday or (self.t("weekend") if day.weekday() >= 5 else self.t("workday"))
+        )
+        summary = self._visible_day_summaries.get(day)
+        if summary is None:
+            summary = self._daily_summaries_for_range(day, day)[day]
+        self.year_summary_label.configure(text=self.t(
+            "year_day_summary",
+            date=day.strftime("%d-%m-%Y"),
+            status=status,
+            start=record.get("start") or "—",
+            end=record.get("end") or "—",
+            lunch=record.get("lunch_minutes", self.store.data["default_lunch_minutes"])
+            if record.get("start") or record.get("end") else "—",
+            worked=format_duration(summary.worked_minutes),
+            target=format_duration(summary.target_minutes),
+            difference=format_duration(summary.difference_minutes, signed=True),
+            overtime=format_duration(summary.overtime_minutes),
+        ))
+
+    def _update_navigation_title(self) -> None:
+        if self.view_mode == "week":
+            start = self.selected_day - timedelta(days=self.selected_day.weekday())
+            end = start + timedelta(days=6)
+            text = self.t(
+                "week_title",
+                week=start.isocalendar()[1],
+                start=start.strftime("%d-%m-%Y"),
+                end=end.strftime("%d-%m-%Y"),
+            )
+        elif self.view_mode == "year":
+            text = self.t("year_title", year=self.year)
+        else:
+            text = f"{self.t('month_names').split('|')[self.month - 1]} {self.year}"
+        self.month_label.configure(text=text)
+
+    def _update_period_summary(self) -> None:
+        if self.view_mode == "week":
+            first = self.selected_day - timedelta(days=self.selected_day.weekday())
+            last = first + timedelta(days=6)
+            period_name = self.t(
+                "week_title",
+                week=first.isocalendar()[1],
+                start=first.strftime("%d-%m-%Y"),
+                end=last.strftime("%d-%m-%Y"),
+            )
+            days = [first + timedelta(days=offset) for offset in range(7)]
+        else:
+            first, last = self._month_range(self.year, self.month)
+            period_name = f"{self.t('month_names').split('|')[self.month - 1]} {self.year}"
+            days = [first + timedelta(days=offset) for offset in range((last - first).days + 1)]
+        selected_summaries = [
+            self._visible_day_summaries[day]
+            for day in days if day in self._visible_day_summaries
+        ]
+        self.total_label.configure(text=self.t(
+            "period_totals",
+            period=period_name,
+            worked=format_duration(sum(value.worked_minutes for value in selected_summaries)),
+            weighted=format_duration(sum(value.weighted_work_minutes for value in selected_summaries)),
+            target=format_duration(sum(value.target_minutes for value in selected_summaries)),
+        ))
+        _, calculated, final, _ = self._period_summaries_for_month()
         month_key = f"{self.year:04d}-{self.month:02d}"
         calculated_balance = calculated.get(month_key, 0)
         final_balance = final.get(month_key, calculated_balance)
         override = self.store.data["month_overrides"].get(month_key)
-        self.total_label.configure(text=self.t(
-            "this_month",
-            worked=format_duration(month_worked),
-            weighted=format_duration(month_weighted),
-            target=format_duration(month_target),
-        ))
         self.balance_label.configure(
             text=self.t("accumulated", value=format_duration(final_balance, signed=True))
         )
@@ -690,13 +1165,77 @@ class TimeTrackerApp:
         if override:
             self.edited_label.pack(side="right", padx=5)
             self.reset_month_button.pack(side="right", padx=5)
-        self.table.selection_remove(self.table.selection())
-        if selected_iid:
-            self.table.selection_set(selected_iid)
-            self.table.see(selected_iid)
         self._current_calculated_balance = calculated_balance
         self._current_final_balance = final_balance
-        self._refresh_account_ledger(periods, final)
+
+    def _change_view_mode(self) -> None:
+        self.view_mode = self.view_mode_var.get()
+        self._scroll_start = None
+        self._scroll_end = None
+        self._scroll_anchor = None
+        self._refresh_month()
+
+    def _navigate_period(self, offset: int) -> None:
+        if self.view_mode == "week":
+            self.selected_day += timedelta(days=7 * offset)
+        elif self.view_mode == "year":
+            self.selected_day = self._add_months(self.selected_day, 12 * offset)
+        else:
+            self.selected_day = self._add_months(self.selected_day, offset)
+        self.year, self.month = self.selected_day.year, self.selected_day.month
+        self._scroll_anchor = None
+        self._refresh_month()
+
+    def _sync_vacation_balance(self) -> None:
+        year_key = str(self.year)
+        entitlement = self.store.data["vacation_entitlements"].get(
+            year_key, {"annual_days": 0, "carryover_days": 0},
+        )
+        used = vacation_days_used(self.store.data["records"], self.year)
+        remaining = entitlement["annual_days"] + entitlement["carryover_days"] - used
+        self.vacation_year_label.configure(text=self.t("vacation_year", year=self.year))
+        self.annual_vacation_var.set(str(entitlement["annual_days"]))
+        self.vacation_carryover_var.set(str(entitlement["carryover_days"]))
+        self.vacation_usage_label.configure(
+            text=self.t("vacation_used_remaining", used=used, remaining=remaining),
+            foreground="#9b3b32" if remaining < 0 else "#315e50",
+        )
+
+    def _save_vacation_entitlement(self) -> None:
+        try:
+            annual_days = int(self.annual_vacation_var.get().strip())
+            carryover_days = int(self.vacation_carryover_var.get().strip())
+            if annual_days < 0 or carryover_days < 0:
+                raise ValueError
+        except ValueError:
+            messagebox.showerror(
+                self.t("vacation_save_error"),
+                translate_error(self.language, "Vacation days must be whole non-negative numbers."),
+                parent=self.root,
+            )
+            return
+
+        year_key = str(self.year)
+        previous = self.store.data["vacation_entitlements"].get(year_key)
+        self.store.data["vacation_entitlements"][year_key] = {
+            "annual_days": annual_days,
+            "carryover_days": carryover_days,
+        }
+        try:
+            self.store.save()
+            self._refresh_month()
+            messagebox.showinfo(
+                self.t("vacation_saved"), self.t("vacation_saved_message"), parent=self.root,
+            )
+        except RuntimeError as exc:
+            if previous is None:
+                self.store.data["vacation_entitlements"].pop(year_key, None)
+            else:
+                self.store.data["vacation_entitlements"][year_key] = previous
+            messagebox.showerror(
+                self.t("vacation_save_error"), translate_error(self.language, str(exc)),
+                parent=self.root,
+            )
 
     def _refresh_account_ledger(
         self,
@@ -850,6 +1389,11 @@ class TimeTrackerApp:
             account_balance += adjustment
             event = self.t("period_close", period=period_label)
             effect = format_duration(adjustment, signed=True)
+            tag = (
+                "period_close_positive" if adjustment > 0
+                else "period_close_negative" if adjustment < 0
+                else "period_close_neutral"
+            )
         else:
             negative_factor = (
                 self.store.data["negative_overtime_factor"]
@@ -896,20 +1440,22 @@ class TimeTrackerApp:
             end=end.strftime("%d-%m-%Y"),
         )
 
-    def _change_month(self, offset: int) -> None:
-        index = self.year * 12 + self.month - 1 + offset
-        self.year, month_index = divmod(index, 12)
-        self.month = month_index + 1
-        self.selected_day = date(self.year, self.month, 1)
-        self._refresh_month()
-
     def _on_select(self, _event=None) -> None:
         selection = self.table.selection()
         if not selection:
             return
         row_date = self.table.item(selection[0], "values")[0]
         day, month, year = (int(part) for part in row_date.split("-"))
-        self.selected_day = date(year, month, day)
+        selected = date(year, month, day)
+        if selected == self.selected_day:
+            return
+        previous_year, previous_month = self.year, self.month
+        self.selected_day = selected
+        self.year, self.month = selected.year, selected.month
+        self._update_navigation_title()
+        if (previous_year, previous_month) != (self.year, self.month):
+            self._update_period_summary()
+            self._sync_vacation_balance()
 
     def _on_table_click(self, event) -> str | None:
         if self._cell_editor is not None:
@@ -1069,25 +1615,7 @@ class TimeTrackerApp:
         if iid not in self.table.selection():
             self.table.selection_set(iid)
         self._on_select()
-        menu = tk.Menu(self.root, tearoff=False)
-        menu.add_command(
-            label=self.t("exclude_day"),
-            command=lambda: self._set_selected_day_status("excluded"),
-        )
-        menu.add_command(
-            label=self.t("mark_vacation"),
-            command=lambda: self._set_selected_day_status("vacation"),
-        )
-        menu.add_separator()
-        menu.add_command(
-            label=self.t("count_day"),
-            command=lambda: self._set_selected_day_status(None),
-        )
-        try:
-            menu.tk_popup(event.x_root, event.y_root)
-        finally:
-            menu.grab_release()
-            menu.destroy()
+        self.day_context_menu.tk_popup(event.x_root, event.y_root)
         return "break"
 
     def _set_selected_day_status(self, status: str | None) -> None:
