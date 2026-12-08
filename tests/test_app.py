@@ -70,6 +70,109 @@ class YearCalendarTests(unittest.TestCase):
         self.assertEqual(summary.target_minutes, 8 * 60)
         self.assertEqual(summary.difference_minutes, 0)
 
+    def test_ctrl_click_adds_and_removes_year_dates_from_selection(self):
+        first_day = date(2026, 1, 2)
+        second_day = date(2026, 1, 3)
+        self.app.selected_day = first_day
+        self.app.year = first_day.year
+        self.app.month = first_day.month
+        self.app._year_selected_days = {first_day}
+        self.app.year_day_buttons = {first_day: Mock(), second_day: Mock()}
+        self.app._update_year_day_selection = Mock()
+        self.app._update_navigation_title = Mock()
+        self.app._update_year_day_summary = Mock()
+        self.app._sync_vacation_balance = Mock()
+
+        self.app._on_year_day_click(SimpleNamespace(state=0x0004), second_day)
+
+        self.assertEqual(self.app._year_selected_days, {first_day, second_day})
+        self.assertEqual(self.app.selected_day, second_day)
+        self.app._on_year_day_click(SimpleNamespace(state=0x0004), second_day)
+        self.assertEqual(self.app._year_selected_days, {first_day})
+
+    def test_year_selected_dates_receive_red_focus_and_blue_selection_outlines(self):
+        focused_day = date(2026, 1, 2)
+        selected_day = date(2026, 1, 3)
+        focused_button = Mock()
+        selected_button = Mock()
+        other_button = Mock()
+        self.app.selected_day = focused_day
+        self.app._year_selected_days = {focused_day, selected_day}
+        self.app.year_day_buttons = {
+            focused_day: focused_button,
+            selected_day: selected_button,
+            date(2026, 1, 4): other_button,
+        }
+
+        self.app._update_year_day_selection()
+
+        focused_button.configure.assert_called_once_with(
+            highlightbackground="#c62828",
+            highlightcolor="#c62828",
+            highlightthickness=2,
+        )
+        selected_button.configure.assert_called_once_with(
+            highlightbackground="#2878b5",
+            highlightcolor="#2878b5",
+            highlightthickness=2,
+        )
+        other_button.configure.assert_called_once_with(
+            highlightbackground="#2878b5",
+            highlightcolor="#2878b5",
+            highlightthickness=0,
+        )
+
+    def test_year_status_action_applies_to_multiple_selected_dates(self):
+        selected_days = {date(2026, 1, 2), date(2026, 1, 3)}
+        self.app.view_mode = "year"
+        self.app.selected_day = date(2026, 1, 2)
+        self.app._year_selected_days = selected_days
+        self.app._clear_multi_cell_selection = Mock()
+        self.app._refresh_month = Mock()
+        self.app.store.save = Mock()
+
+        self.app._set_selected_day_status("vacation")
+
+        self.assertEqual(
+            {key for key, record in self.app.store.data["records"].items()
+             if record.get("day_status") == "vacation"},
+            {day.isoformat() for day in selected_days},
+        )
+        self.app.store.save.assert_called_once_with()
+        self.app._refresh_month.assert_called_once_with()
+
+    def test_today_action_resets_selection_and_scroll_anchor(self):
+        self.app._refresh_month = Mock()
+        self.app._year_selected_days = {date(2026, 1, 1)}
+        self.app._scroll_start = date(2025, 1, 1)
+        self.app._scroll_end = date(2025, 12, 31)
+        self.app._scroll_anchor = (2025, 1)
+
+        self.app._go_to_today()
+
+        today = date.today()
+        self.assertEqual(self.app.selected_day, today)
+        self.assertEqual((self.app.year, self.app.month), (today.year, today.month))
+        self.assertEqual(self.app._year_selected_days, {today})
+        self.assertIsNone(self.app._scroll_anchor)
+        self.app._refresh_month.assert_called_once_with()
+
+    def test_year_navigation_does_not_keep_selection_from_previous_year(self):
+        selected_day = date(2026, 1, 2)
+        self.app.view_mode = "year"
+        self.app.selected_day = selected_day
+        self.app.year = selected_day.year
+        self.app.month = selected_day.month
+        self.app._year_selected_days = {selected_day}
+        self.app._refresh_month = Mock()
+
+        self.app._navigate_period(1)
+
+        next_year_day = date(2027, 1, 2)
+        self.assertEqual(self.app.selected_day, next_year_day)
+        self.assertEqual(self.app._year_selected_days, {next_year_day})
+        self.app._refresh_month.assert_called_once_with()
+
 
 if __name__ == "__main__":
     unittest.main()

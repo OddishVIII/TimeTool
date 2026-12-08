@@ -6,11 +6,13 @@ STRINGS = {
         "tagline": "Your work hours, clearly in balance",
         "open_file": "Open file…",
         "save": "Save",
+        "cancel": "Cancel",
         "save_as": "Save as…",
         "time_log": "Time log",
         "defaults_tab": "Defaults & overtime",
         "previous": "‹ Previous",
         "next": "Next ›",
+        "today": "Today",
         "view_week": "Week",
         "view_month": "Month",
         "view_year": "Year",
@@ -40,6 +42,11 @@ STRINGS = {
             "{date} · {status}   |   Start {start} · End {end} · Break {lunch} min"
             "   |   Worked {worked} · Target {target} · Difference {difference} · OT {overtime}"
         ),
+        "year_instructions": (
+            "Click a day to select it; Ctrl-click to select multiple days. "
+            "Right-click a day to change its status or edit its work times."
+        ),
+        "edit_work_times": "Edit work times…",
         "legend_entry": "Entry",
         "legend_vacation": "Vacation",
         "legend_holiday": "Public holiday",
@@ -170,6 +177,7 @@ STRINGS = {
         "tagline": "Arbeitszeit einfach im Blick",
         "open_file": "Datei öffnen…",
         "save": "Speichern",
+        "cancel": "Abbrechen",
         "save_as": "Speichern unter…",
         "time_log": "Zeiterfassung",
         "defaults_tab": "Vorgaben & Überstunden",
@@ -178,6 +186,7 @@ STRINGS = {
         "view_week": "Woche",
         "view_month": "Monat",
         "view_year": "Jahr",
+        "today": "Heute",
         "week_title": "KW {week} · {start}–{end}",
         "year_title": "{year}",
         "date": "Datum (TT-MM-JJJJ)",
@@ -204,6 +213,11 @@ STRINGS = {
             "{date} · {status}   |   Beginn {start} · Ende {end} · Pause {lunch} Min."
             "   |   Gearbeitet {worked} · Soll {target} · Differenz {difference} · ÜS {overtime}"
         ),
+        "year_instructions": (
+            "Klicken markiert einen Tag; Strg-Klick markiert mehrere Tage. "
+            "Rechtsklick ändert den Tagesstatus oder bearbeitet die Arbeitszeiten."
+        ),
+        "edit_work_times": "Arbeitszeiten bearbeiten…",
         "legend_entry": "Eintrag",
         "legend_vacation": "Urlaub",
         "legend_holiday": "Feiertag",

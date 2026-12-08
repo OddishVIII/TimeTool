@@ -39,6 +39,7 @@ class TimeTrackerApp:
         self._header_tooltip_window = None
         self._header_tooltip_column = None
         self._multi_cell_selection = []
+        self._year_selected_days = set()
         self.view_mode = "month"
         self._table_refreshing = False
         self._extending_month_days = False
@@ -142,6 +143,9 @@ class TimeTrackerApp:
                 variable=self.view_mode_var,
                 command=self._change_view_mode,
             ).pack(side="left", padx=3)
+        ttk.Button(
+            navigation, text=self.t("today"), command=self._go_to_today,
+        ).pack(side="left", padx=(8, 3))
         ttk.Button(navigation, text=self.t("next"),
                    command=lambda: self._navigate_period(1)).pack(side="right")
 
@@ -194,6 +198,11 @@ class TimeTrackerApp:
         self.table.bind("<Button-1>", self._on_table_click)
         self.day_context_menu = tk.Menu(self.root, tearoff=False)
         self.day_context_menu.add_command(
+            label=self.t("edit_work_times"),
+            command=self._edit_selected_day_times,
+        )
+        self.day_context_menu.add_separator()
+        self.day_context_menu.add_command(
             label=self.t("exclude_day"),
             command=lambda: self._set_selected_day_status("excluded"),
         )
@@ -225,6 +234,12 @@ class TimeTrackerApp:
         self.year_view_frame = ttk.Frame(self.log_tab)
         self.year_calendar_frame = ttk.Frame(self.year_view_frame)
         self.year_calendar_frame.pack(fill="both", expand=True)
+        self.year_instructions = ttk.Label(
+            self.year_view_frame,
+            text=self.t("year_instructions"),
+            style="Subtitle.TLabel",
+        )
+        self.year_instructions.pack(anchor="w", pady=(5, 0))
         self.year_legend_frame = ttk.Frame(self.year_view_frame)
         self.year_legend_frame.pack(anchor="w", pady=(5, 0))
         for key, color in (
@@ -1005,8 +1020,11 @@ class TimeTrackerApp:
             self.year_calendar_frame.columnconfigure(column, weight=1, uniform="year_month")
         for row in range(4):
             self.year_calendar_frame.rowconfigure(row, weight=1, uniform="year_month")
+        self._year_selected_days = {
+            day for day in self._year_selected_days if day.year == self.year
+        } or {self.selected_day}
         for month in range(1, 13):
-            month_frame = ttk.Frame(self.year_calendar_frame, padding=2)
+            month_frame = ttk.Frame(self.year_calendar_frame, padding=(6, 4))
             month_frame.grid(
                 row=(month - 1) // 3,
                 column=(month - 1) % 3,
@@ -1014,17 +1032,21 @@ class TimeTrackerApp:
                 padx=3,
                 pady=2,
             )
+            for column in range(7):
+                month_frame.columnconfigure(column, weight=1, uniform=f"month_{month}")
+            for row in range(2, 8):
+                month_frame.rowconfigure(row, weight=1, uniform=f"month_days_{month}")
             ttk.Label(
                 month_frame,
                 text=self.t("month_names").split("|")[month - 1],
-                font=("Segoe UI", 9, "bold"),
+                font=("Segoe UI", 10, "bold"),
                 foreground=NAVY,
             ).grid(row=0, column=0, columnspan=7, pady=(0, 2))
             for weekday, name in enumerate(weekday_short):
                 ttk.Label(
                     month_frame, text=name, anchor="center",
-                    font=("Segoe UI", 7, "bold"),
-                ).grid(row=1, column=weekday, sticky="nsew")
+                    font=("Segoe UI", 9, "bold"),
+                ).grid(row=1, column=weekday, sticky="nsew", pady=(0, 2))
             first_day, last_day = self._month_range(self.year, month)
             for day_number in range(1, last_day.day + 1):
                 current = date(self.year, month, day_number)
@@ -1034,18 +1056,14 @@ class TimeTrackerApp:
                 button = tk.Button(
                     month_frame,
                     text=str(day_number),
-                    width=2,
-                    height=1,
                     padx=0,
                     pady=0,
                     background=background,
                     activebackground=background,
                     foreground=NAVY,
-                    relief="sunken" if current == self.selected_day else "flat",
+                    relief="flat",
                     borderwidth=0,
-                    highlightthickness=0,
-                    font=("Segoe UI", 7),
-                    command=lambda day=current: self._select_year_day(day),
+                    font=("Segoe UI", 9),
                 )
                 button.grid(
                     row=2 + (first_day.weekday() + day_number - 1) // 7,
@@ -1055,7 +1073,20 @@ class TimeTrackerApp:
                     pady=0,
                 )
                 self.year_day_buttons[current] = button
+                button.bind(
+                    "<Button-1>",
+                    lambda event, day=current: self._on_year_day_click(event, day),
+                )
+                button.bind(
+                    "<Double-Button-1>",
+                    lambda event, day=current: self._on_year_day_double_click(event, day),
+                )
+                button.bind(
+                    "<Button-3>",
+                    lambda event, day=current: self._on_year_context_menu(event, day),
+                )
         self._visible_day_summaries = summaries
+        self._update_year_day_selection()
         self._update_year_day_summary()
 
     def _year_day_color(self, day: date, record: dict, holiday: bool) -> str:
@@ -1073,15 +1104,64 @@ class TimeTrackerApp:
         return "#f7f8f9"
 
     def _select_year_day(self, day: date) -> None:
-        previous = self.selected_day
         self.selected_day = day
         self.year, self.month = day.year, day.month
-        if previous in self.year_day_buttons:
-            self.year_day_buttons[previous].configure(relief="flat")
-        self.year_day_buttons[day].configure(relief="sunken")
+        self._year_selected_days = {day}
+        self._update_year_day_selection()
         self._update_navigation_title()
         self._update_year_day_summary()
         self._sync_vacation_balance()
+
+    def _on_year_day_click(self, event, day: date) -> str:
+        if event.state & 0x0004:
+            if day in self._year_selected_days:
+                self._year_selected_days.remove(day)
+            else:
+                self._year_selected_days.add(day)
+            self.selected_day = day
+            self.year, self.month = day.year, day.month
+            self._update_year_day_selection()
+            self._update_navigation_title()
+            self._update_year_day_summary()
+            self._sync_vacation_balance()
+        else:
+            self._select_year_day(day)
+        return "break"
+
+    def _on_year_day_double_click(self, _event, day: date) -> str:
+        if day not in self._year_selected_days:
+            self._select_year_day(day)
+        else:
+            self.selected_day = day
+            self.year, self.month = day.year, day.month
+            self._update_year_day_selection()
+            self._update_navigation_title()
+            self._update_year_day_summary()
+        self._edit_selected_day_times()
+        return "break"
+
+    def _on_year_context_menu(self, event, day: date) -> str:
+        if day not in self._year_selected_days:
+            self._year_selected_days = {day}
+        self.selected_day = day
+        self.year, self.month = day.year, day.month
+        self._update_year_day_selection()
+        self._update_navigation_title()
+        self._update_year_day_summary()
+        self._sync_vacation_balance()
+        self.day_context_menu.tk_popup(event.x_root, event.y_root)
+        return "break"
+
+    def _update_year_day_selection(self) -> None:
+        for day, button in self.year_day_buttons.items():
+            is_focus = day == self.selected_day
+            is_selected = day in self._year_selected_days
+            color = "#c62828" if is_focus else "#2878b5"
+            button.configure(
+                highlightbackground=color,
+                highlightcolor=color,
+                highlightthickness=2 if is_focus or is_selected else 0,
+            )
 
     def _update_year_day_summary(self) -> None:
         day = self.selected_day
@@ -1170,6 +1250,17 @@ class TimeTrackerApp:
 
     def _change_view_mode(self) -> None:
         self.view_mode = self.view_mode_var.get()
+        if self.view_mode == "year":
+            self._year_selected_days = {self.selected_day}
+        self._scroll_start = None
+        self._scroll_end = None
+        self._scroll_anchor = None
+        self._refresh_month()
+
+    def _go_to_today(self) -> None:
+        self.selected_day = date.today()
+        self.year, self.month = self.selected_day.year, self.selected_day.month
+        self._year_selected_days = {self.selected_day}
         self._scroll_start = None
         self._scroll_end = None
         self._scroll_anchor = None
@@ -1183,6 +1274,7 @@ class TimeTrackerApp:
         else:
             self.selected_day = self._add_months(self.selected_day, offset)
         self.year, self.month = self.selected_day.year, self.selected_day.month
+        self._year_selected_days = {self.selected_day}
         self._scroll_anchor = None
         self._refresh_month()
 
@@ -1614,20 +1706,124 @@ class TimeTrackerApp:
             return "break"
         if iid not in self.table.selection():
             self.table.selection_set(iid)
+        self.table.focus(iid)
         self._on_select()
         self.day_context_menu.tk_popup(event.x_root, event.y_root)
         return "break"
 
+    def _edit_selected_day_times(self) -> None:
+        day = self.selected_day
+        if self.view_mode != "year":
+            focused = self.table.focus()
+            selection = self.table.selection()
+            iid = focused if focused in selection else selection[0] if selection else None
+            if iid:
+                date_text = self.table.item(iid, "values")[0]
+                day_number, month_number, year_number = (
+                    int(part) for part in date_text.split("-")
+                )
+                day = date(year_number, month_number, day_number)
+
+        day_key = day.isoformat()
+        original_record = self.store.data["records"].get(day_key)
+        record = original_record or {}
+        dialog = tk.Toplevel(self.root)
+        dialog.title(self.t("edit_work_times"))
+        dialog.transient(self.root)
+        dialog.resizable(False, False)
+        ttk.Label(
+            dialog,
+            text=day.strftime("%d-%m-%Y"),
+            font=("Segoe UI", 10, "bold"),
+        ).grid(row=0, column=0, columnspan=2, padx=14, pady=(12, 6), sticky="w")
+        variables = {}
+        for row, field_name, label_key in (
+            (1, "start", "start"),
+            (2, "end", "end"),
+            (3, "lunch_minutes", "break"),
+        ):
+            ttk.Label(dialog, text=self.t(label_key)).grid(
+                row=row, column=0, padx=(14, 8), pady=4, sticky="w",
+            )
+            value = record.get(field_name)
+            if field_name == "lunch_minutes" and value is None and (
+                record.get("start") or record.get("end")
+            ):
+                value = self.store.data["default_lunch_minutes"]
+            variable = tk.StringVar(value="" if value is None else str(value))
+            variables[field_name] = variable
+            entry = ttk.Entry(dialog, textvariable=variable, width=14)
+            entry.grid(row=row, column=1, padx=(0, 14), pady=4)
+            if row == 1:
+                first_entry = entry
+
+        def save_times() -> None:
+            updated = dict(record)
+            try:
+                start_value = variables["start"].get().strip()
+                end_value = variables["end"].get().strip()
+                if start_value:
+                    parse_clock(start_value)
+                if end_value:
+                    parse_clock(end_value)
+                updated["start"] = start_value
+                updated["end"] = end_value
+                self._apply_cell_value(
+                    updated, "lunch_minutes", variables["lunch_minutes"].get().strip(),
+                )
+                for optional in (
+                    "start", "end", "lunch_minutes", "target_minutes_override",
+                    "work_factor", "overtime_factor",
+                ):
+                    if updated.get(optional) in (None, ""):
+                        updated.pop(optional, None)
+                if updated.get("start") and updated.get("end"):
+                    record_worked_minutes(
+                        updated, self.store.data["default_lunch_minutes"],
+                    )
+                if updated:
+                    self.store.data["records"][day_key] = updated
+                else:
+                    self.store.data["records"].pop(day_key, None)
+                try:
+                    self.store.save()
+                except RuntimeError:
+                    if original_record is None:
+                        self.store.data["records"].pop(day_key, None)
+                    else:
+                        self.store.data["records"][day_key] = original_record
+                    raise
+            except (ValueError, RuntimeError) as exc:
+                messagebox.showerror(
+                    self.t("save_value_error"),
+                    translate_error(self.language, str(exc)),
+                    parent=dialog,
+                )
+                return
+            self._refresh_month()
+            dialog.destroy()
+
+        buttons = ttk.Frame(dialog)
+        buttons.grid(row=4, column=0, columnspan=2, padx=14, pady=(8, 12), sticky="e")
+        ttk.Button(buttons, text=self.t("cancel"), command=dialog.destroy).pack(
+            side="right",
+        )
+        ttk.Button(
+            buttons, text=self.t("save"), command=save_times, style="Accent.TButton",
+        ).pack(side="right", padx=(0, 6))
+        dialog.bind("<Return>", lambda _event: save_times())
+        dialog.bind("<Escape>", lambda _event: dialog.destroy())
+        dialog.grab_set()
+        first_entry.focus_set()
+        dialog.wait_window()
+
     def _set_selected_day_status(self, status: str | None) -> None:
-        selected = self.table.selection()
-        if not selected:
+        day_keys = [day.isoformat() for day in self._selected_calendar_days()]
+        if not day_keys:
             return
         changes = {}
         old_records = {}
-        for iid in selected:
-            date_text = self.table.item(iid, "values")[0]
-            day, month, year = (int(part) for part in date_text.split("-"))
-            key = date(year, month, day).isoformat()
+        for key in day_keys:
             old_records[key] = self.store.data["records"].get(key)
             record = dict(old_records[key] or {})
             if status is None:
@@ -1655,6 +1851,20 @@ class TimeTrackerApp:
             return
         self._clear_multi_cell_selection()
         self._refresh_month()
+
+    def _selected_calendar_days(self) -> list[date]:
+        if self.view_mode == "year":
+            selected = self._year_selected_days or {self.selected_day}
+            return sorted(selected)
+        selected = self.table.selection()
+        days = []
+        for iid in selected:
+            date_text = self.table.item(iid, "values")[0]
+            day_number, month_number, year_number = (
+                int(part) for part in date_text.split("-")
+            )
+            days.append(date(year_number, month_number, day_number))
+        return days
 
     def _begin_cell_edit(self, iid: str, column: str) -> None:
         bounds = self.table.bbox(iid, column)
@@ -1775,15 +1985,9 @@ class TimeTrackerApp:
         return factor
 
     def _clear_day(self) -> None:
-        selected = self.table.selection()
-        day_keys = []
-        if selected:
-            for iid in selected:
-                date_text = self.table.item(iid, "values")[0]
-                day, month, year = (int(part) for part in date_text.split("-"))
-                day_keys.append(date(year, month, day).isoformat())
-        else:
-            day_keys.append(self.selected_day.isoformat())
+        day_keys = [
+            day.isoformat() for day in self._selected_calendar_days()
+        ] or [self.selected_day.isoformat()]
         old_records = {key: self.store.data["records"].get(key) for key in day_keys}
         for key in day_keys:
             self.store.data["records"].pop(key, None)

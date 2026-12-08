@@ -33,13 +33,15 @@ if you want to keep the example unchanged.
    period close; use the optional negative factor or leave it fixed at `1.0`.
    Choose **English** or **Deutsch** in the **Language** setting to switch the
    interface; the choice is saved with the current data file.
-2. In **Time log**, switch between **Week**, **Month**, and **Year**. The week
-   view shows one Monday–Sunday week. The month view is a continuous,
+2. In **Time log**, switch between **Week**, **Month**, and **Year**. Use
+   **Today**/**Heute** in any view to jump to the current date; in Month view it
+   also scrolls the day list to today. The week view shows one Monday–Sunday
+   week. The month view is a continuous,
    vertically scrollable day list that extends across month boundaries. The
    year view shows all twelve months; click a date to see its time entry,
    worked time, target, difference, and overtime below the calendar. Its color
    legend distinguishes recorded days, vacation, holidays, weekends, and
-   excluded days.
+   excluded days. The selected date has a red outline.
 3. In the day list, click a date cell under **Start**, **End**, **Break**,
    **Target**, **Hours ×**, or **OT ×** and edit it in place. Press **Enter** to
    save or **Esc** to cancel. Start and end can be entered separately; the
@@ -56,9 +58,12 @@ if you want to keep the example unchanged.
 Hover over any column heading for a description of that value.
 
 Use **Ctrl**/**Shift** to select multiple days and **Ctrl+A** to select all
-days currently displayed in the list. Right-click a selected day to exclude it from the
-calculation, mark it as vacation, or restore normal counting. An excluded day
-contributes neither target nor worked time. A vacation day contributes the
+days currently displayed in the list. Right-click a selected day to edit its
+start/end/break times, exclude it from the calculation, mark it as vacation, or
+restore normal counting. In Year view, Ctrl-click dates to select multiple days
+and right-click to apply those same actions to the selection; double-click a
+date to edit its times. An excluded day contributes neither target nor worked
+time. A vacation day contributes the
 configured standard-day hours as both target and work, so it does not
 create overtime or a shortfall by itself. Those standard-day hours appear in
 the **Worked** and **Target** columns, while start and end times remain blank.
