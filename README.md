@@ -18,10 +18,10 @@ missing. On Windows, use a Python installer that includes Tcl/Tk.
 ## Try the pre-filled example
 
 In the app, choose **Open file…** and select `example_time_data.json` from this
-folder. It contains a filled-out December 2026 with weekday entries, a short
-and a long day that offset within one week, weekend work, an Austrian holiday,
-per-day factors, and a custom holiday target. Use **Save as…** before editing
-if you want to keep the example unchanged.
+folder. It contains weekday entries from January 1 through December 8, 2026,
+vacation and sick-leave days, plus weekend work, per-day factors, and a custom
+holiday target. Use **Save as…** before editing if you want to keep the example
+unchanged.
 
 ## Record working time
 
@@ -39,9 +39,11 @@ if you want to keep the example unchanged.
    week. The month view is a continuous,
    vertically scrollable day list that extends across month boundaries. The
    year view shows all twelve months; click a date to see its time entry,
-   worked time, target, difference, and overtime below the calendar. Its color
-   legend distinguishes recorded days, vacation, holidays, weekends, and
-   excluded days. The selected date has a red outline.
+   worked time, target, difference, and overtime below the calendar. Edit
+   **Start**, **End**, and **Break** in the fields at the bottom. Double-click
+   a date to open it in Month view. Its color legend distinguishes recorded
+   days, vacation, sick leave, missed workdays, holidays, weekends, and excluded
+   days. The selected date has a red outline.
 3. In the day list, click a date cell under **Start**, **End**, **Break**,
    **Target**, **Hours ×**, or **OT ×** and edit it in place. Press **Enter** to
    save or **Esc** to cancel. Start and end can be entered separately; the
@@ -60,23 +62,23 @@ Hover over any column heading for a description of that value.
 Use **Ctrl**/**Shift** to select multiple days and **Ctrl+A** to select all
 days currently displayed in the list. Right-click a selected day to edit its
 start/end/break times, exclude it from the calculation, mark it as vacation, or
-restore normal counting. In Year view, Ctrl-click dates to select multiple days
-and right-click to apply those same actions to the selection; double-click a
-date to edit its times. An excluded day contributes neither target nor worked
-time. A vacation day contributes the
-configured standard-day hours as both target and work, so it does not
-create overtime or a shortfall by itself. Those standard-day hours appear in
+mark it as sick leave; restore normal counting with the final menu action. In
+Year view, Ctrl-click dates to select multiple days and right-click to apply
+those same status actions to the selection. An excluded day contributes neither
+target nor worked time. Vacation and sick leave contribute the configured standard-day hours as
+both target and work, so neither creates overtime or a shortfall by itself.
+Those standard-day hours appear in
 the **Worked** and **Target** columns, while start and end times remain blank.
-Vacation days are highlighted in light blue and bold in the time log, with
-**Vacation** shown in the day-type column. Each vacation day counts as the
-configured standard-day hours. In **Defaults & overtime**, enter the current
+Vacation days are light blue; sick days are pale brown. Past, ordinary
+weekdays with no worked time are pale red. In **Defaults & overtime**, enter the current
 year's entitlement and any carryover from the previous year; the settings show
 vacation days used and remaining.
 Vacation usage is counted by calendar year.
 To apply one value to several cells, Ctrl-click cells in the same editable
 column, then press **Enter**.
-An unentered scheduled day counts as zero worked hours; if that was not a
-working day, exclude it or mark it as vacation.
+An unentered scheduled day counts as zero worked hours and is highlighted in
+pale red after its date has passed. If it was not a working day, exclude it or
+mark it as vacation or sick leave.
 
 The daily **OT share** and **OT credited** columns show the overtime
 calculation. The accumulated account balance is shown below the day list.

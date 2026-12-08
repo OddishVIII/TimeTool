@@ -10,7 +10,19 @@ class JsonStoreTests(unittest.TestCase):
     def test_prefilled_example_file_loads(self):
         path = Path(__file__).resolve().parents[1] / "example_time_data.json"
         store = JsonStore(path)
-        self.assertEqual(len(store.data["records"]), 26)
+        self.assertGreater(len(store.data["records"]), 200)
+        self.assertIn("2026-01-02", store.data["records"])
+        self.assertIn("2026-12-08", store.data["records"])
+        self.assertNotIn("2026-12-09", store.data["records"])
+        self.assertNotIn("2026-05-01", store.data["records"])
+        self.assertEqual(
+            store.data["records"]["2026-02-16"]["day_status"],
+            "vacation",
+        )
+        self.assertEqual(
+            store.data["records"]["2026-06-08"]["day_status"],
+            "sick",
+        )
         self.assertEqual(store.data["overtime_period"], "week")
         self.assertEqual(store.data["month_overrides"]["2026-11"]["final_minutes"], 0)
         self.assertEqual(store.data["month_overrides"]["2026-12"]["calculated_minutes"], 2970)
@@ -76,6 +88,18 @@ class JsonStoreTests(unittest.TestCase):
             store.data["records"]["2026-12-07"] = {"start": "08:00"}
             store.save()
             self.assertEqual(JsonStore(path).data["records"]["2026-12-07"]["start"], "08:00")
+
+    def test_sick_leave_status_persists(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "sick.json"
+            store = JsonStore(path)
+            store.data["records"]["2026-12-08"] = {"day_status": "sick"}
+            store.save()
+
+            self.assertEqual(
+                JsonStore(path).data["records"]["2026-12-08"]["day_status"],
+                "sick",
+            )
 
     def test_vacation_entitlement_and_carryover_persist_per_year(self):
         with tempfile.TemporaryDirectory() as directory:

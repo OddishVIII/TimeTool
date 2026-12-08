@@ -109,7 +109,7 @@ class JsonStore:
         for day_key, record in data["records"].items():
             if not isinstance(record, dict):
                 raise RuntimeError(f"Invalid day record for {day_key}.")
-            if record.get("day_status") not in (None, "excluded", "vacation"):
+            if record.get("day_status") not in (None, "excluded", "vacation", "sick"):
                 raise RuntimeError(f"Invalid day status for {day_key}.")
             try:
                 if date.fromisoformat(day_key).isoformat() != day_key:

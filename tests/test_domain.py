@@ -195,6 +195,21 @@ class TimeCalculationTests(unittest.TestCase):
         self.assertEqual(excluded.target_minutes, 0)
         self.assertEqual(excluded.difference_minutes, 0)
 
+    def test_sick_leave_counts_as_a_standard_day_of_work_and_target(self):
+        sick_day = date(2026, 12, 8)
+        summary = summarize_day(
+            sick_day,
+            {"day_status": "sick"},
+            {"1": 6},
+            False,
+            1.0,
+            standard_day_minutes=7 * 60 + 30,
+        )
+
+        self.assertEqual(summary.worked_minutes, 7 * 60 + 30)
+        self.assertEqual(summary.target_minutes, 7 * 60 + 30)
+        self.assertEqual(summary.difference_minutes, 0)
+
     def test_vacation_days_used_counts_only_marked_days_in_requested_year(self):
         records = {
             "2026-01-02": {"day_status": "vacation"},

@@ -1,9 +1,11 @@
 import unittest
-from datetime import date
+from datetime import date, timedelta
 from types import SimpleNamespace
 from unittest.mock import Mock
 
 from timetool.app import TimeTrackerApp
+from timetool.domain import DaySummary
+from timetool.holidays import austrian_holidays
 
 
 class ContextMenuTests(unittest.TestCase):
@@ -59,6 +61,18 @@ class YearCalendarTests(unittest.TestCase):
             self.app._year_day_color(date(2026, 1, 2), {"day_status": "excluded"}, False),
             "#d9dde1",
         )
+        self.assertEqual(
+            self.app._year_day_color(
+                date(2026, 5, 1),
+                {"start": "", "end": "", "lunch_minutes": None},
+                date(2026, 5, 1) in austrian_holidays(2026),
+            ),
+            "#f5dfb8",
+        )
+        self.assertEqual(
+            self.app._year_day_color(date(2026, 1, 2), {"day_status": "sick"}, False),
+            "#dfc19f",
+        )
 
     def test_calendar_summary_counts_vacation_as_standard_day(self):
         vacation_day = date(2026, 12, 8)
@@ -90,6 +104,46 @@ class YearCalendarTests(unittest.TestCase):
         self.app._on_year_day_click(SimpleNamespace(state=0x0004), second_day)
         self.assertEqual(self.app._year_selected_days, {first_day})
 
+    def test_shift_click_selects_the_range_from_the_anchor_day(self):
+        first_day = date(2026, 1, 2)
+        last_day = date(2026, 1, 5)
+        self.app.selected_day = first_day
+        self.app.year = first_day.year
+        self.app.month = first_day.month
+        self.app._year_selection_anchor = first_day
+        self.app._year_selected_days = {first_day}
+        self.app._update_year_day_selection = Mock()
+        self.app._update_navigation_title = Mock()
+        self.app._update_year_day_summary = Mock()
+        self.app._sync_vacation_balance = Mock()
+
+        result = self.app._on_year_day_click(
+            SimpleNamespace(state=0x0001), last_day,
+        )
+
+        self.assertEqual(result, "break")
+        self.assertEqual(
+            self.app._year_selected_days,
+            {
+                date(2026, 1, day_number)
+                for day_number in range(first_day.day, last_day.day + 1)
+            },
+        )
+        self.assertEqual(self.app._year_selection_anchor, first_day)
+
+    def test_year_double_click_switches_to_month_and_selects_day(self):
+        selected_day = date(2026, 5, 1)
+        self.app._select_year_day = Mock()
+        self.app.view_mode_var = Mock()
+        self.app._change_view_mode = Mock()
+
+        result = self.app._on_year_day_double_click(None, selected_day)
+
+        self.assertEqual(result, "break")
+        self.app._select_year_day.assert_called_once_with(selected_day)
+        self.app.view_mode_var.set.assert_called_once_with("month")
+        self.app._change_view_mode.assert_called_once_with()
+
     def test_year_selected_dates_receive_red_focus_and_blue_selection_outlines(self):
         focused_day = date(2026, 1, 2)
         selected_day = date(2026, 1, 3)
@@ -98,6 +152,11 @@ class YearCalendarTests(unittest.TestCase):
         other_button = Mock()
         self.app.selected_day = focused_day
         self.app._year_selected_days = {focused_day, selected_day}
+        self.app.year_day_colors = {
+            focused_day: "#f7f8f9",
+            selected_day: "#eceff2",
+            date(2026, 1, 4): "#f7f8f9",
+        }
         self.app.year_day_buttons = {
             focused_day: focused_button,
             selected_day: selected_button,
@@ -107,16 +166,22 @@ class YearCalendarTests(unittest.TestCase):
         self.app._update_year_day_selection()
 
         focused_button.configure.assert_called_once_with(
+            background="#cde8ff",
+            activebackground="#cde8ff",
             highlightbackground="#c62828",
             highlightcolor="#c62828",
             highlightthickness=2,
         )
         selected_button.configure.assert_called_once_with(
+            background="#cde8ff",
+            activebackground="#cde8ff",
             highlightbackground="#2878b5",
             highlightcolor="#2878b5",
             highlightthickness=2,
         )
         other_button.configure.assert_called_once_with(
+            background="#f7f8f9",
+            activebackground="#f7f8f9",
             highlightbackground="#2878b5",
             highlightcolor="#2878b5",
             highlightthickness=0,
@@ -137,6 +202,41 @@ class YearCalendarTests(unittest.TestCase):
             {key for key, record in self.app.store.data["records"].items()
              if record.get("day_status") == "vacation"},
             {day.isoformat() for day in selected_days},
+        )
+        self.app.store.save.assert_called_once_with()
+        self.app._refresh_month.assert_called_once_with()
+
+    def test_past_unworked_weekday_is_highlighted_red_in_year_and_day_list(self):
+        missed_day = date.today() - timedelta(days=1)
+        while missed_day.weekday() >= 5 or missed_day in austrian_holidays(missed_day.year):
+            missed_day -= timedelta(days=1)
+        summary = DaySummary(
+            worked_minutes=0,
+            target_minutes=8 * 60,
+            overtime_minutes=0,
+            credited_overtime_minutes=0,
+        )
+
+        self.assertEqual(
+            self.app._year_day_color(missed_day, {}, False, summary),
+            "#f6d6d3",
+        )
+        tags = self.app._day_row(missed_day, summary)[1]
+        self.assertIn("missed", tags)
+
+    def test_year_time_editor_values_are_validated_and_saved(self):
+        edited_day = date(2026, 1, 2)
+        self.app.store.save = Mock()
+        self.app._refresh_month = Mock()
+
+        saved = self.app._save_day_time_values(
+            edited_day, "08:30", "17:00", "30",
+        )
+
+        self.assertTrue(saved)
+        self.assertEqual(
+            self.app.store.data["records"][edited_day.isoformat()],
+            {"start": "08:30", "end": "17:00", "lunch_minutes": 30},
         )
         self.app.store.save.assert_called_once_with()
         self.app._refresh_month.assert_called_once_with()

@@ -39,16 +39,19 @@ STRINGS = {
         "this_month": "This month · Worked {worked} · Weighted {weighted} · Target {target}",
         "period_totals": "{period} · Worked {worked} · Weighted {weighted} · Target {target}",
         "year_day_summary": (
-            "{date} · {status}   |   Start {start} · End {end} · Break {lunch} min"
-            "   |   Worked {worked} · Target {target} · Difference {difference} · OT {overtime}"
+            "{date} · {status}   |   Worked {worked} · Target {target}"
+            " · Difference {difference} · OT {overtime}"
         ),
         "year_instructions": (
             "Click a day to select it; Ctrl-click to select multiple days. "
-            "Right-click a day to change its status or edit its work times."
+            "Double-click to open that date in Month view. Edit times below; "
+            "right-click for day status actions."
         ),
         "edit_work_times": "Edit work times…",
         "legend_entry": "Entry",
         "legend_vacation": "Vacation",
+        "legend_sick": "Sick leave",
+        "legend_missed": "Missed workday",
         "legend_holiday": "Public holiday",
         "legend_weekend": "Weekend",
         "legend_excluded": "Excluded",
@@ -79,8 +82,8 @@ STRINGS = {
             "Deficits can take the account below zero. "
             "Shortfall and extra hours offset each other inside a calendar period. "
             "Nationwide Austrian holidays and weekends have no default target, but a day "
-            "target can be set manually. Days can be excluded or marked as vacation; vacation "
-            "counts as the configured standard-day hours."
+            "target can be set manually. Days can be excluded or marked as vacation or sick leave; "
+            "both count as the configured standard-day hours."
         ),
         "account_tab": "Account flow",
         "account_title": "How each evaluation period changes your overtime account",
@@ -122,6 +125,7 @@ STRINGS = {
         "provisional": "Provisional {value}",
         "exclude_day": "Do not count selected days",
         "mark_vacation": "Mark selected days as vacation",
+        "mark_sick": "Mark selected days as sick leave",
         "count_day": "Count selected days normally",
         "cells_selected": "{count} cells selected in {column}. Press Enter to apply one value to all.",
         "batch_edit_title": "Set selected cells",
@@ -130,6 +134,7 @@ STRINGS = {
         "status_save_error": "Could not update selected days",
         "excluded": "Does not count",
         "vacation": "Vacation",
+        "sick": "Sick leave",
         "vacation_holiday": "Vacation · {holiday}",
         "incomplete": "Incomplete",
         "workday": "Workday",
@@ -210,16 +215,19 @@ STRINGS = {
         "this_month": "Dieser Monat · Gearbeitet {worked} · Gewichtet {weighted} · Soll {target}",
         "period_totals": "{period} · Gearbeitet {worked} · Gewichtet {weighted} · Soll {target}",
         "year_day_summary": (
-            "{date} · {status}   |   Beginn {start} · Ende {end} · Pause {lunch} Min."
-            "   |   Gearbeitet {worked} · Soll {target} · Differenz {difference} · ÜS {overtime}"
+            "{date} · {status}   |   Gearbeitet {worked} · Soll {target}"
+            " · Differenz {difference} · ÜS {overtime}"
         ),
         "year_instructions": (
-            "Klicken markiert einen Tag; Strg-Klick markiert mehrere Tage. "
-            "Rechtsklick ändert den Tagesstatus oder bearbeitet die Arbeitszeiten."
+            "Klick markiert einen Tag; Strg-Klick markiert mehrere Tage. "
+            "Doppelklick öffnet das Datum in der Monatsansicht. Zeiten unten bearbeiten; "
+            "Rechtsklick zeigt Tagesstatus-Aktionen."
         ),
         "edit_work_times": "Arbeitszeiten bearbeiten…",
         "legend_entry": "Eintrag",
         "legend_vacation": "Urlaub",
+        "legend_sick": "Krankenstand",
+        "legend_missed": "Versäumter Arbeitstag",
         "legend_holiday": "Feiertag",
         "legend_weekend": "Wochenende",
         "legend_excluded": "Ausgeschlossen",
@@ -251,7 +259,7 @@ STRINGS = {
             "sich innerhalb eines Zeitraums aus. "
             "Wochenenden und österreichweite Feiertage haben standardmäßig kein Soll; "
             "ein Tagessoll kann manuell gesetzt werden. Tage lassen sich ausschließen oder als Urlaub "
-            "markieren; Urlaub zählt mit den eingestellten Standardstunden."
+            "oder Krankenstand markieren; beides zählt mit den eingestellten Standardstunden."
         ),
         "account_tab": "ÜS-Kontoverlauf",
         "account_title": "So verändert jeder Zeitraum dein Überstundenkonto",
@@ -293,6 +301,7 @@ STRINGS = {
         "provisional": "Vorläufig {value}",
         "exclude_day": "Ausgewählte Tage nicht mitzählen",
         "mark_vacation": "Ausgewählte Tage als Urlaub markieren",
+        "mark_sick": "Ausgewählte Tage als Krankenstand markieren",
         "count_day": "Ausgewählte Tage normal zählen",
         "cells_selected": "{count} Zellen in „{column}“ markiert. Eingabe übernimmt denselben Wert für alle.",
         "batch_edit_title": "Markierte Zellen bearbeiten",
@@ -301,6 +310,7 @@ STRINGS = {
         "status_save_error": "Ausgewählte Tage konnten nicht aktualisiert werden",
         "excluded": "Nicht mitzählen",
         "vacation": "Urlaub",
+        "sick": "Krankenstand",
         "vacation_holiday": "Urlaub · {holiday}",
         "incomplete": "Unvollständig",
         "workday": "Arbeitstag",
