@@ -29,6 +29,7 @@ DEFAULT_DATA = {
     "records": {},
     "month_overrides": {},
     "vacation_entitlements": {},
+    "care_leave_entitlements": {},
 }
 
 
@@ -63,13 +64,15 @@ class JsonStore:
         data["records"] = loaded.get("records", {})
         data["month_overrides"] = loaded.get("month_overrides", {})
         data["vacation_entitlements"] = loaded.get("vacation_entitlements", {})
+        data["care_leave_entitlements"] = loaded.get("care_leave_entitlements", {})
         if (
             not isinstance(data["records"], dict)
             or not isinstance(data["month_overrides"], dict)
             or not isinstance(data["vacation_entitlements"], dict)
+            or not isinstance(data["care_leave_entitlements"], dict)
         ):
             raise RuntimeError(
-                f"Invalid records, month overrides, or vacation entitlements in data file: {self.path}"
+                f"Invalid records, month overrides, or leave entitlements in data file: {self.path}"
             )
         if data.get("overtime_period") not in ("week", "month"):
             raise RuntimeError(f"Invalid overtime period in data file: {self.path}")
@@ -109,7 +112,7 @@ class JsonStore:
         for day_key, record in data["records"].items():
             if not isinstance(record, dict):
                 raise RuntimeError(f"Invalid day record for {day_key}.")
-            if record.get("day_status") not in (None, "excluded", "vacation", "sick"):
+            if record.get("day_status") not in (None, "excluded", "vacation", "care_leave", "sick"):
                 raise RuntimeError(f"Invalid day status for {day_key}.")
             try:
                 if date.fromisoformat(day_key).isoformat() != day_key:
@@ -171,6 +174,18 @@ class JsonStore:
                 value = entitlement.get(key)
                 if not isinstance(value, int) or isinstance(value, bool) or value < 0:
                     raise RuntimeError(f"Invalid {key} for vacation entitlement {year_key}.")
+        for year_key, entitlement in data["care_leave_entitlements"].items():
+            try:
+                year = int(year_key)
+                if len(year_key) != 4 or year < 1:
+                    raise ValueError
+            except (TypeError, ValueError) as exc:
+                raise RuntimeError(f"Invalid care-leave entitlement year: {year_key}") from exc
+            if not isinstance(entitlement, dict):
+                raise RuntimeError(f"Invalid care-leave entitlement for {year_key}.")
+            value = entitlement.get("annual_days")
+            if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+                raise RuntimeError(f"Invalid annual_days for care-leave entitlement {year_key}.")
 
     def _validate_factor(self, value: object, label: str) -> None:
         try:

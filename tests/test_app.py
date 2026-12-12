@@ -206,6 +206,47 @@ class YearCalendarTests(unittest.TestCase):
         self.app.store.save.assert_called_once_with()
         self.app._refresh_month.assert_called_once_with()
 
+    def test_care_leave_status_action_applies_to_selected_dates(self):
+        selected_day = date(2026, 1, 2)
+        self.app.view_mode = "year"
+        self.app.selected_day = selected_day
+        self.app._year_selected_days = {selected_day}
+        self.app._clear_multi_cell_selection = Mock()
+        self.app._refresh_month = Mock()
+        self.app.store.save = Mock()
+
+        self.app._set_selected_day_status("care_leave")
+
+        self.assertEqual(
+            self.app.store.data["records"][selected_day.isoformat()]["day_status"],
+            "care_leave",
+        )
+        self.app.store.save.assert_called_once_with()
+        self.app._refresh_month.assert_called_once_with()
+
+    def test_care_leave_balance_uses_only_the_current_year_entitlement(self):
+        app = object.__new__(TimeTrackerApp)
+        app.language = "en"
+        app.year = 2026
+        app.store = SimpleNamespace(data={
+            "care_leave_entitlements": {
+                "2025": {"annual_days": 20},
+                "2026": {"annual_days": 5},
+            },
+            "records": {"2026-01-02": {"day_status": "care_leave"}},
+        })
+        app.care_leave_year_label = Mock()
+        app.annual_care_leave_var = Mock()
+        app.care_leave_usage_label = Mock()
+
+        app._sync_care_leave_balance()
+
+        app.annual_care_leave_var.set.assert_called_once_with("5")
+        app.care_leave_usage_label.configure.assert_called_once_with(
+            text="Used 1 · Remaining 4",
+            foreground="#315e50",
+        )
+
     def test_past_unworked_weekday_is_highlighted_red_in_year_and_day_list(self):
         missed_day = date.today() - timedelta(days=1)
         while missed_day.weekday() >= 5 or missed_day in austrian_holidays(missed_day.year):

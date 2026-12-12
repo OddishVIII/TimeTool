@@ -50,6 +50,7 @@ STRINGS = {
         "edit_work_times": "Edit work times…",
         "legend_entry": "Entry",
         "legend_vacation": "Vacation",
+        "legend_care_leave": "Care leave",
         "legend_sick": "Sick leave",
         "legend_missed": "Missed workday",
         "legend_holiday": "Public holiday",
@@ -82,7 +83,7 @@ STRINGS = {
             "Deficits can take the account below zero. "
             "Shortfall and extra hours offset each other inside a calendar period. "
             "Nationwide Austrian holidays and weekends have no default target, but a day "
-            "target can be set manually. Days can be excluded or marked as vacation or sick leave; "
+            "target can be set manually. Days can be excluded or marked as vacation, care leave, or sick leave; "
             "both count as the configured standard-day hours."
         ),
         "account_tab": "Account flow",
@@ -112,6 +113,12 @@ STRINGS = {
         "vacation_saved": "Vacation days saved",
         "vacation_saved_message": "Vacation entitlement and carryover have been saved.",
         "vacation_save_error": "Could not save vacation days",
+        "care_leave_balance_title": "Care-leave days",
+        "annual_care_leave": "Annual entitlement",
+        "save_care_leave": "Save care-leave days",
+        "care_leave_saved": "Care-leave days saved",
+        "care_leave_saved_message": "Care-leave entitlement has been saved.",
+        "care_leave_save_error": "Could not save care-leave days",
         "period_close": "Period settled: {period}",
         "manual_adjustment": "Manual month-end adjustment",
         "pending_close": "Not included in this month's balance; settles on {date}",
@@ -125,6 +132,7 @@ STRINGS = {
         "provisional": "Provisional {value}",
         "exclude_day": "Do not count selected days",
         "mark_vacation": "Mark selected days as vacation",
+        "mark_care_leave": "Mark selected days as care leave",
         "mark_sick": "Mark selected days as sick leave",
         "count_day": "Count selected days normally",
         "cells_selected": "{count} cells selected in {column}. Press Enter to apply one value to all.",
@@ -134,8 +142,10 @@ STRINGS = {
         "status_save_error": "Could not update selected days",
         "excluded": "Does not count",
         "vacation": "Vacation",
+        "care_leave": "Care leave",
         "sick": "Sick leave",
         "vacation_holiday": "Vacation · {holiday}",
+        "care_leave_holiday": "Care leave · {holiday}",
         "incomplete": "Incomplete",
         "workday": "Workday",
         "weekend": "Weekend",
@@ -226,6 +236,7 @@ STRINGS = {
         "edit_work_times": "Arbeitszeiten bearbeiten…",
         "legend_entry": "Eintrag",
         "legend_vacation": "Urlaub",
+        "legend_care_leave": "Pflegeurlaub",
         "legend_sick": "Krankenstand",
         "legend_missed": "Versäumter Arbeitstag",
         "legend_holiday": "Feiertag",
@@ -258,8 +269,8 @@ STRINGS = {
             "Offene Zeiträume sind bis zum Abschluss vorläufig. Minder- und Mehrstunden gleichen "
             "sich innerhalb eines Zeitraums aus. "
             "Wochenenden und österreichweite Feiertage haben standardmäßig kein Soll; "
-            "ein Tagessoll kann manuell gesetzt werden. Tage lassen sich ausschließen oder als Urlaub "
-            "oder Krankenstand markieren; beides zählt mit den eingestellten Standardstunden."
+            "ein Tagessoll kann manuell gesetzt werden. Tage lassen sich ausschließen oder als Urlaub, "
+            "Pflegeurlaub oder Krankenstand markieren; diese zählen mit den eingestellten Standardstunden."
         ),
         "account_tab": "ÜS-Kontoverlauf",
         "account_title": "So verändert jeder Zeitraum dein Überstundenkonto",
@@ -288,6 +299,12 @@ STRINGS = {
         "vacation_saved": "Urlaubstage gespeichert",
         "vacation_saved_message": "Jahresurlaub und Vorjahresübertrag wurden gespeichert.",
         "vacation_save_error": "Urlaubstage konnten nicht gespeichert werden",
+        "care_leave_balance_title": "Pflegeurlaubstage",
+        "annual_care_leave": "Jahresanspruch",
+        "save_care_leave": "Pflegeurlaub speichern",
+        "care_leave_saved": "Pflegeurlaub gespeichert",
+        "care_leave_saved_message": "Der Pflegeurlaubsanspruch wurde gespeichert.",
+        "care_leave_save_error": "Pflegeurlaub konnte nicht gespeichert werden",
         "period_close": "Abschluss: {period}",
         "manual_adjustment": "Manuelle Monatskorrektur",
         "pending_close": "Noch nicht in diesem Monat verbucht; Abschluss am {date}",
@@ -301,6 +318,7 @@ STRINGS = {
         "provisional": "Vorläufig {value}",
         "exclude_day": "Ausgewählte Tage nicht mitzählen",
         "mark_vacation": "Ausgewählte Tage als Urlaub markieren",
+        "mark_care_leave": "Ausgewählte Tage als Pflegeurlaub markieren",
         "mark_sick": "Ausgewählte Tage als Krankenstand markieren",
         "count_day": "Ausgewählte Tage normal zählen",
         "cells_selected": "{count} Zellen in „{column}“ markiert. Eingabe übernimmt denselben Wert für alle.",
@@ -310,8 +328,10 @@ STRINGS = {
         "status_save_error": "Ausgewählte Tage konnten nicht aktualisiert werden",
         "excluded": "Nicht mitzählen",
         "vacation": "Urlaub",
+        "care_leave": "Pflegeurlaub",
         "sick": "Krankenstand",
         "vacation_holiday": "Urlaub · {holiday}",
+        "care_leave_holiday": "Pflegeurlaub · {holiday}",
         "incomplete": "Unvollständig",
         "workday": "Arbeitstag",
         "weekend": "Wochenende",
@@ -372,6 +392,9 @@ ERROR_TRANSLATIONS = {
     "The minutes part must be between 00 and 59.": "Der Minutenanteil muss zwischen 00 und 59 liegen.",
     "Vacation days must be whole non-negative numbers.": (
         "Urlaubstage müssen ganze Zahlen größer oder gleich null sein."
+    ),
+    "Care-leave days must be a whole non-negative number.": (
+        "Pflegetage müssen eine ganze Zahl größer oder gleich null sein."
     ),
     "Target must be between 0 and 24 hours.": "Das Soll muss zwischen 0 und 24 Stunden liegen.",
     "Worked-hours factor must be a number.": "Der Arbeitsfaktor muss eine Zahl sein.",

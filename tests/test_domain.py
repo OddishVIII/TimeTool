@@ -3,6 +3,7 @@ from datetime import date, timedelta
 
 from timetool.domain import (
     accumulate_month_balances,
+    care_leave_days_used,
     format_duration,
     hours_to_minutes,
     parse_duration,
@@ -209,6 +210,27 @@ class TimeCalculationTests(unittest.TestCase):
         self.assertEqual(summary.worked_minutes, 7 * 60 + 30)
         self.assertEqual(summary.target_minutes, 7 * 60 + 30)
         self.assertEqual(summary.difference_minutes, 0)
+
+    def test_care_leave_counts_as_a_standard_day_and_tracks_usage_by_year(self):
+        care_leave_day = date(2026, 12, 8)
+        summary = summarize_day(
+            care_leave_day,
+            {"day_status": "care_leave"},
+            {"1": 6},
+            False,
+            1.0,
+            standard_day_minutes=7 * 60 + 30,
+        )
+        records = {
+            "2026-12-08": {"day_status": "care_leave"},
+            "2027-01-01": {"day_status": "care_leave"},
+            "2026-12-09": {"day_status": "vacation"},
+        }
+
+        self.assertEqual(summary.worked_minutes, 7 * 60 + 30)
+        self.assertEqual(summary.target_minutes, 7 * 60 + 30)
+        self.assertEqual(summary.difference_minutes, 0)
+        self.assertEqual(care_leave_days_used(records, 2026), 1)
 
     def test_vacation_days_used_counts_only_marked_days_in_requested_year(self):
         records = {

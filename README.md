@@ -26,8 +26,9 @@ unchanged.
 ## Record working time
 
 1. In **Defaults & overtime**, enter expected weekday hours, the default lunch
-   duration, standard-day hours for vacation, annual vacation entitlement and
-   carryover (then click **Save vacation days**), the positive overtime factor,
+   duration, standard-day hours for leave, annual vacation entitlement and
+   carryover (then click **Save vacation days**), annual care-leave entitlement
+   without a carryover option (then click **Save care-leave days**), the positive overtime factor,
    and whether periods are evaluated by calendar week (Monday to Sunday) or
    calendar month. Negative periods are always deducted from the account at
    period close; use the optional negative factor or leave it fixed at `1.0`.
@@ -42,7 +43,7 @@ unchanged.
    worked time, target, difference, and overtime below the calendar. Edit
    **Start**, **End**, and **Break** in the fields at the bottom. Double-click
    a date to open it in Month view. Its color legend distinguishes recorded
-   days, vacation, sick leave, missed workdays, holidays, weekends, and excluded
+   days, vacation, care leave, sick leave, missed workdays, holidays, weekends, and excluded
    days. The selected date has a red outline.
 3. In the day list, click a date cell under **Start**, **End**, **Break**,
    **Target**, **Hours ×**, or **OT ×** and edit it in place. Press **Enter** to
@@ -61,18 +62,19 @@ Hover over any column heading for a description of that value.
 
 Use **Ctrl**/**Shift** to select multiple days and **Ctrl+A** to select all
 days currently displayed in the list. Right-click a selected day to edit its
-start/end/break times, exclude it from the calculation, mark it as vacation, or
-mark it as sick leave; restore normal counting with the final menu action. In
+start/end/break times, exclude it from the calculation, mark it as vacation,
+care leave, or sick leave; restore normal counting with the final menu action. In
 Year view, Ctrl-click dates to select multiple days and right-click to apply
 those same status actions to the selection. An excluded day contributes neither
-target nor worked time. Vacation and sick leave contribute the configured standard-day hours as
-both target and work, so neither creates overtime or a shortfall by itself.
+target nor worked time. Vacation, care leave, and sick leave contribute the configured standard-day hours as
+both target and work, so none creates overtime or a shortfall by itself.
 Those standard-day hours appear in
 the **Worked** and **Target** columns, while start and end times remain blank.
-Vacation days are light blue; sick days are pale brown. Past, ordinary
+Vacation days are light blue, care-leave days are light green, and sick days are pale brown. Past, ordinary
 weekdays with no worked time are pale red. In **Defaults & overtime**, enter the current
-year's entitlement and any carryover from the previous year; the settings show
-vacation days used and remaining.
+year's vacation entitlement and any carryover from the previous year, plus the
+care-leave entitlement without carryover; the settings show used and remaining
+days for both.
 Vacation usage is counted by calendar year.
 To apply one value to several cells, Ctrl-click cells in the same editable
 column, then press **Enter**.

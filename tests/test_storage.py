@@ -101,6 +101,37 @@ class JsonStoreTests(unittest.TestCase):
                 "sick",
             )
 
+    def test_care_leave_status_and_annual_entitlement_persist_without_carryover(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "care_leave.json"
+            store = JsonStore(path)
+            store.data["records"]["2026-12-08"] = {"day_status": "care_leave"}
+            store.data["care_leave_entitlements"]["2026"] = {"annual_days": 5}
+            store.save()
+
+            loaded = JsonStore(path)
+            self.assertEqual(
+                loaded.data["records"]["2026-12-08"]["day_status"],
+                "care_leave",
+            )
+            self.assertEqual(
+                loaded.data["care_leave_entitlements"]["2026"],
+                {"annual_days": 5},
+            )
+
+    def test_negative_care_leave_entitlement_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "invalid_care_leave.json"
+            path.write_text(json.dumps({
+                "version": 2,
+                "care_leave_entitlements": {
+                    "2026": {"annual_days": -1},
+                },
+            }), encoding="utf-8")
+
+            with self.assertRaisesRegex(RuntimeError, "annual_days"):
+                JsonStore(path)
+
     def test_vacation_entitlement_and_carryover_persist_per_year(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "vacation.json"

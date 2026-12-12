@@ -302,31 +302,38 @@
     },
     "2026-04-16": {
       "start": "08:30",
-      "end": "17:00"
+      "end": "17:00",
+      "day_status": "care_leave"
     },
     "2026-04-17": {
       "start": "08:30",
-      "end": "17:00"
+      "end": "17:00",
+      "day_status": "care_leave"
     },
     "2026-04-20": {
       "start": "08:30",
-      "end": "17:00"
+      "end": "17:00",
+      "day_status": "care_leave"
     },
     "2026-04-21": {
       "start": "08:30",
-      "end": "17:00"
+      "end": "17:00",
+      "day_status": "care_leave"
     },
     "2026-04-22": {
       "start": "08:30",
-      "end": "17:00"
+      "end": "17:00",
+      "day_status": "care_leave"
     },
     "2026-04-23": {
       "start": "08:30",
-      "end": "17:00"
+      "end": "17:00",
+      "day_status": "care_leave"
     },
     "2026-04-24": {
       "start": "08:30",
-      "end": "17:00"
+      "end": "17:00",
+      "day_status": "care_leave"
     },
     "2026-04-27": {
       "start": "08:30",
@@ -963,6 +970,12 @@
     },
     "2026-10-01": {
       "day_status": "sick"
+    },
+    "2026-04-18": {
+      "day_status": "care_leave"
+    },
+    "2026-04-19": {
+      "day_status": "care_leave"
     }
   },
   "month_overrides": {
@@ -979,6 +992,11 @@
     "2026": {
       "annual_days": 25,
       "carryover_days": 2
+    }
+  },
+  "care_leave_entitlements": {
+    "2026": {
+      "annual_days": 30
     }
   }
 }

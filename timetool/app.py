@@ -11,6 +11,7 @@ from .domain import (
     DaySummary,
     PeriodSummary,
     accumulate_month_balances,
+    care_leave_days_used,
     format_duration,
     hours_to_minutes,
     parse_duration,
@@ -184,6 +185,10 @@ class TimeTrackerApp:
             font=("Segoe UI", 9, "bold"),
         )
         self.table.tag_configure(
+            "care_leave", background="#d8e8d5", foreground="#365d3c",
+            font=("Segoe UI", 9, "bold"),
+        )
+        self.table.tag_configure(
             "sick", background="#dfc19f", foreground="#684a38",
             font=("Segoe UI", 9, "bold"),
         )
@@ -218,6 +223,10 @@ class TimeTrackerApp:
         self.day_context_menu.add_command(
             label=self.t("mark_vacation"),
             command=lambda: self._set_selected_day_status("vacation"),
+        )
+        self.day_context_menu.add_command(
+            label=self.t("mark_care_leave"),
+            command=lambda: self._set_selected_day_status("care_leave"),
         )
         self.day_context_menu.add_command(
             label=self.t("mark_sick"),
@@ -258,6 +267,7 @@ class TimeTrackerApp:
         for key, color in (
             ("legend_entry", "#cce8d5"),
             ("legend_vacation", "#d1e8f5"),
+            ("legend_care_leave", "#d8e8d5"),
             ("legend_sick", "#dfc19f"),
             ("legend_missed", "#f6d6d3"),
             ("legend_holiday", "#f5dfb8"),
@@ -543,12 +553,34 @@ class TimeTrackerApp:
         ).grid(row=0, column=5, padx=(0, 14))
         self.vacation_usage_label = ttk.Label(vacation_frame, font=("Segoe UI", 9, "bold"))
         self.vacation_usage_label.grid(row=1, column=1, columnspan=5, sticky="w", pady=(4, 0))
+        care_leave_frame = ttk.LabelFrame(
+            self.settings_tab, text=self.t("care_leave_balance_title"), padding=(10, 6),
+        )
+        care_leave_frame.grid(
+            row=row + 9, column=0, columnspan=3, sticky="ew", pady=(0, 8),
+        )
+        self.care_leave_year_label = ttk.Label(care_leave_frame, font=("Segoe UI", 9, "bold"))
+        self.care_leave_year_label.grid(row=0, column=0, rowspan=2, sticky="w", padx=(0, 16))
+        ttk.Label(care_leave_frame, text=self.t("annual_care_leave")).grid(
+            row=0, column=1, sticky="w",
+        )
+        self.annual_care_leave_var = tk.StringVar()
+        ttk.Entry(care_leave_frame, textvariable=self.annual_care_leave_var, width=7).grid(
+            row=0, column=2, padx=(6, 14),
+        )
+        ttk.Button(
+            care_leave_frame,
+            text=self.t("save_care_leave"),
+            command=self._save_care_leave_entitlement,
+        ).grid(row=0, column=3, padx=(0, 14))
+        self.care_leave_usage_label = ttk.Label(care_leave_frame, font=("Segoe UI", 9, "bold"))
+        self.care_leave_usage_label.grid(row=1, column=1, columnspan=3, sticky="w", pady=(4, 0))
         ttk.Label(
             self.settings_tab,
             text=self.t("settings_help"),
             wraplength=850,
             justify="left",
-        ).grid(row=row + 9, column=0, columnspan=3, sticky="w", pady=(4, 0))
+        ).grid(row=row + 10, column=0, columnspan=3, sticky="w", pady=(4, 0))
         self._update_negative_factor_state()
 
     def _sync_settings(self) -> None:
@@ -578,6 +610,7 @@ class TimeTrackerApp:
             "period": "month" if self.period_var.get() == self.t("calendar_month") else "week",
             "annual_vacation": self.annual_vacation_var.get(),
             "vacation_carryover": self.vacation_carryover_var.get(),
+            "annual_care_leave": self.annual_care_leave_var.get(),
         }
 
     def _rebuild_ui(self, settings: dict | None = None) -> None:
@@ -597,6 +630,7 @@ class TimeTrackerApp:
             self.negative_factor_enabled_var.set(settings["use_negative_factor"])
             self.annual_vacation_var.set(settings["annual_vacation"])
             self.vacation_carryover_var.set(settings["vacation_carryover"])
+            self.annual_care_leave_var.set(settings["annual_care_leave"])
             self._update_negative_factor_state()
             self.period_var.set(
                 self.t("calendar_month") if settings["period"] == "month"
@@ -860,6 +894,11 @@ class TimeTrackerApp:
             status = self.t("excluded")
         elif day_status == "vacation":
             status = self.t("vacation_holiday", holiday=holiday_name) if holiday_name else self.t("vacation")
+        elif day_status == "care_leave":
+            status = (
+                self.t("care_leave_holiday", holiday=holiday_name)
+                if holiday_name else self.t("care_leave")
+            )
         elif day_status == "sick":
             status = self.t("sick")
         else:
@@ -881,7 +920,7 @@ class TimeTrackerApp:
             end,
             lunch_label,
             format_duration(summary.worked_minutes) if (
-                has_complete_interval or day_status in ("excluded", "vacation", "sick")
+                has_complete_interval or day_status in ("excluded", "vacation", "care_leave", "sick")
             ) else (
                 self.t("incomplete") if has_time_entry else format_duration(0)
             ),
@@ -899,6 +938,8 @@ class TimeTrackerApp:
             tags.append("excluded")
         elif day_status == "vacation":
             tags.append("vacation")
+        elif day_status == "care_leave":
+            tags.append("care_leave")
         elif day_status == "sick":
             tags.append("sick")
         elif weekend or holiday_name:
@@ -1163,6 +1204,8 @@ class TimeTrackerApp:
         status = record.get("day_status")
         if status == "vacation":
             return "#d1e8f5"
+        if status == "care_leave":
+            return "#d8e8d5"
         if status == "excluded":
             return "#d9dde1"
         if status == "sick":
@@ -1193,7 +1236,7 @@ class TimeTrackerApp:
             day < date.today()
             and day.weekday() < 5
             and not holiday
-            and status not in ("excluded", "vacation", "sick")
+            and status not in ("excluded", "vacation", "care_leave", "sick")
             and summary.target_minutes > 0
             and summary.worked_minutes == 0
             and not has_incomplete_time
@@ -1291,6 +1334,8 @@ class TimeTrackerApp:
         status = (
             self.t("vacation_holiday", holiday=holiday) if record.get("day_status") == "vacation" and holiday
             else self.t("vacation") if record.get("day_status") == "vacation"
+            else self.t("care_leave_holiday", holiday=holiday) if record.get("day_status") == "care_leave" and holiday
+            else self.t("care_leave") if record.get("day_status") == "care_leave"
             else self.t("sick") if record.get("day_status") == "sick"
             else self.t("excluded") if record.get("day_status") == "excluded"
             else holiday or (self.t("weekend") if day.weekday() >= 5 else self.t("workday"))
@@ -1433,6 +1478,21 @@ class TimeTrackerApp:
             text=self.t("vacation_used_remaining", used=used, remaining=remaining),
             foreground="#9b3b32" if remaining < 0 else "#315e50",
         )
+        self._sync_care_leave_balance()
+
+    def _sync_care_leave_balance(self) -> None:
+        year_key = str(self.year)
+        entitlement = self.store.data["care_leave_entitlements"].get(
+            year_key, {"annual_days": 0},
+        )
+        used = care_leave_days_used(self.store.data["records"], self.year)
+        remaining = entitlement["annual_days"] - used
+        self.care_leave_year_label.configure(text=self.t("vacation_year", year=self.year))
+        self.annual_care_leave_var.set(str(entitlement["annual_days"]))
+        self.care_leave_usage_label.configure(
+            text=self.t("vacation_used_remaining", used=used, remaining=remaining),
+            foreground="#9b3b32" if remaining < 0 else "#315e50",
+        )
 
     def _save_vacation_entitlement(self) -> None:
         try:
@@ -1467,6 +1527,40 @@ class TimeTrackerApp:
                 self.store.data["vacation_entitlements"][year_key] = previous
             messagebox.showerror(
                 self.t("vacation_save_error"), translate_error(self.language, str(exc)),
+                parent=self.root,
+            )
+
+    def _save_care_leave_entitlement(self) -> None:
+        try:
+            annual_days = int(self.annual_care_leave_var.get().strip())
+            if annual_days < 0:
+                raise ValueError
+        except ValueError:
+            messagebox.showerror(
+                self.t("care_leave_save_error"),
+                translate_error(self.language, "Care-leave days must be a whole non-negative number."),
+                parent=self.root,
+            )
+            return
+
+        year_key = str(self.year)
+        previous = self.store.data["care_leave_entitlements"].get(year_key)
+        self.store.data["care_leave_entitlements"][year_key] = {"annual_days": annual_days}
+        try:
+            self.store.save()
+            self._refresh_month()
+            messagebox.showinfo(
+                self.t("care_leave_saved"),
+                self.t("care_leave_saved_message"),
+                parent=self.root,
+            )
+        except RuntimeError as exc:
+            if previous is None:
+                self.store.data["care_leave_entitlements"].pop(year_key, None)
+            else:
+                self.store.data["care_leave_entitlements"][year_key] = previous
+            messagebox.showerror(
+                self.t("care_leave_save_error"), translate_error(self.language, str(exc)),
                 parent=self.root,
             )
 

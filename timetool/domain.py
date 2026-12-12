@@ -97,7 +97,7 @@ def target_minutes_for_day(
     day_status = record.get("day_status") if record else None
     if day_status == "excluded":
         return 0
-    if day_status in ("vacation", "sick"):
+    if day_status in ("vacation", "care_leave", "sick"):
         return standard_day_minutes
     if record and record.get("target_minutes_override") is not None:
         target = record["target_minutes_override"]
@@ -118,7 +118,7 @@ def _worked_and_weighted_minutes(
     day_status = record.get("day_status") if record else None
     if day_status == "excluded":
         return 0, 0
-    if day_status in ("vacation", "sick"):
+    if day_status in ("vacation", "care_leave", "sick"):
         return standard_day_minutes, standard_day_minutes
     complete_interval = record and record.get("start") and record.get("end")
     worked = record_worked_minutes(record, default_lunch_minutes) if complete_interval else 0
@@ -266,6 +266,15 @@ def vacation_days_used(records: Mapping[str, Mapping], year: int) -> int:
         1
         for day_key, record in records.items()
         if date.fromisoformat(day_key).year == year and record.get("day_status") == "vacation"
+    )
+
+
+def care_leave_days_used(records: Mapping[str, Mapping], year: int) -> int:
+    """Count care-leave-marked calendar days in a year."""
+    return sum(
+        1
+        for day_key, record in records.items()
+        if date.fromisoformat(day_key).year == year and record.get("day_status") == "care_leave"
     )
 
 
