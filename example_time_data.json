@@ -51,31 +51,38 @@
     },
     "2026-01-15": {
       "start": "08:30",
-      "end": "17:00"
+      "end": "17:00",
+      "day_status": "vacation"
     },
     "2026-01-16": {
       "start": "08:30",
-      "end": "17:00"
+      "end": "17:00",
+      "day_status": "vacation"
     },
     "2026-01-19": {
       "start": "08:30",
-      "end": "17:00"
+      "end": "17:00",
+      "day_status": "vacation"
     },
     "2026-01-20": {
       "start": "08:30",
-      "end": "17:00"
+      "end": "17:00",
+      "day_status": "vacation"
     },
     "2026-01-21": {
       "start": "08:30",
-      "end": "17:00"
+      "end": "17:00",
+      "day_status": "vacation"
     },
     "2026-01-22": {
       "start": "08:30",
-      "end": "17:00"
+      "end": "17:00",
+      "day_status": "vacation"
     },
     "2026-01-23": {
       "start": "08:30",
-      "end": "17:00"
+      "end": "17:00",
+      "day_status": "vacation"
     },
     "2026-01-26": {
       "start": "08:30",
@@ -378,28 +385,33 @@
     },
     "2026-05-12": {
       "start": "08:30",
-      "end": "17:00"
+      "end": "17:00",
+      "day_status": "care_leave"
     },
     "2026-05-13": {
       "start": "08:30",
-      "end": "17:00"
+      "end": "17:00",
+      "day_status": "care_leave"
     },
     "2026-05-15": {
       "start": "08:30",
-      "end": "17:00"
+      "end": "17:00",
+      "day_status": "care_leave"
     },
     "2026-05-18": {
       "start": "08:30",
-      "end": "17:00"
+      "end": "17:00",
+      "day_status": "care_leave"
     },
     "2026-05-19": {
       "start": "08:30",
-      "end": "17:00"
+      "end": "17:00",
+      "day_status": "care_leave"
     },
     "2026-05-20": {
       "start": "08:30",
       "end": "17:00",
-      "day_status": "vacation"
+      "day_status": "care_leave"
     },
     "2026-05-21": {
       "start": "08:30",
@@ -474,7 +486,8 @@
     },
     "2026-06-18": {
       "start": "08:30",
-      "end": "17:00"
+      "end": "17:00",
+      "work_factor": 1.0
     },
     "2026-06-19": {
       "start": "08:30",
@@ -482,15 +495,18 @@
     },
     "2026-06-22": {
       "start": "08:30",
-      "end": "17:00"
+      "end": "17:00",
+      "day_status": "sick"
     },
     "2026-06-23": {
       "start": "08:30",
-      "end": "17:00"
+      "end": "17:00",
+      "day_status": "sick"
     },
     "2026-06-24": {
       "start": "08:30",
-      "end": "17:00"
+      "end": "17:00",
+      "day_status": "sick"
     },
     "2026-06-25": {
       "start": "08:30",
@@ -976,16 +992,33 @@
     },
     "2026-04-19": {
       "day_status": "care_leave"
+    },
+    "2026-12-09": {
+      "day_status": "vacation"
+    },
+    "2026-01-17": {
+      "day_status": "vacation"
+    },
+    "2026-01-18": {
+      "day_status": "vacation"
+    },
+    "2026-05-14": {
+      "day_status": "care_leave"
+    },
+    "2026-05-16": {
+      "day_status": "care_leave"
+    },
+    "2026-05-17": {
+      "day_status": "care_leave"
+    },
+    "2026-06-20": {
+      "target_minutes_override": 0
     }
   },
   "month_overrides": {
     "2026-11": {
       "final_minutes": 0,
       "calculated_minutes": -11520
-    },
-    "2026-12": {
-      "final_minutes": 2640,
-      "calculated_minutes": 2970
     }
   },
   "vacation_entitlements": {

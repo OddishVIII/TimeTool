@@ -25,9 +25,10 @@ from .holidays import austrian_holidays
 from .i18n import translate, translate_error
 from .storage import JsonStore
 
-APP_BG = "#e8edf1"
-NAVY = "#263b50"
-TEAL = "#356b73"
+APP_BG = "#f3f6f7"
+NAVY = "#263b40"
+TEAL = "#287c73"
+SELECTED_BG = "#b8c0c3"
 
 
 class TimeTrackerApp:
@@ -72,15 +73,20 @@ class TimeTrackerApp:
             style.theme_use("clam")
         self.root.configure(background=APP_BG)
         style.configure("TFrame", background=APP_BG)
-        style.configure("TLabel", background=APP_BG, foreground="#283a4b", font=("Segoe UI", 9))
+        style.configure("TLabel", background=APP_BG, foreground="#34484e", font=("Segoe UI", 9))
         style.configure("Title.TLabel", background=APP_BG, foreground=NAVY,
                         font=("Segoe UI", 20, "bold"))
-        style.configure("Subtitle.TLabel", background=APP_BG, foreground="#627d98",
+        style.configure("Subtitle.TLabel", background=APP_BG, foreground="#78888e",
                         font=("Segoe UI", 9))
-        style.configure("TButton", font=("Segoe UI", 9), padding=(10, 6))
+        style.configure("TButton", font=("Segoe UI", 9), padding=(10, 6),
+                        background="#ffffff", foreground="#465a60")
+        style.map("TButton", background=[("active", "#f0f5f4")])
         style.configure("Accent.TButton", background=TEAL, foreground="white",
                         font=("Segoe UI", 9, "bold"))
-        style.map("Accent.TButton", background=[("active", "#28575f")])
+        style.map("Accent.TButton", background=[("active", "#21685f")])
+        style.configure("Link.TButton", background="#ffffff", foreground=TEAL,
+                        padding=(0, 4), font=("Segoe UI", 9, "bold"), borderwidth=0)
+        style.map("Link.TButton", foreground=[("active", "#21685f")])
         style.configure("TNotebook", background=APP_BG, borderwidth=0)
         style.configure("TNotebook.Tab", padding=(16, 9), font=("Segoe UI", 9, "bold"))
         style.map(
@@ -88,18 +94,43 @@ class TimeTrackerApp:
             background=[("selected", TEAL), ("active", "#cbd7df")],
             foreground=[("selected", "white")],
         )
-        style.configure("Treeview", background="#f7f8f9", fieldbackground="#f7f8f9",
-                        foreground="#283a4b", rowheight=28, font=("Segoe UI", 9))
-        style.configure("Treeview.Heading", background="#d2dbe3", foreground=NAVY,
-                        font=("Segoe UI", 9, "bold"), padding=(5, 7))
-        style.map("Treeview.Heading", background=[("active", "#c1cdd7")])
+        style.configure("Treeview", background="#ffffff", fieldbackground="#ffffff",
+                        foreground="#34484e", rowheight=34, font=("Segoe UI", 9))
+        style.map(
+            "Treeview",
+            background=[("selected", SELECTED_BG)],
+            foreground=[("selected", NAVY)],
+        )
+        style.configure("Treeview.Heading", background="#f3f7f7", foreground="#708086",
+                        font=("Segoe UI", 9, "bold"), padding=(5, 8), relief="flat")
+        style.map("Treeview.Heading", background=[("active", "#e7efef")])
         style.configure(
-            "DaySummary.TLabel", background="#d8e1e7", foreground=NAVY,
+            "DaySummary.TLabel", background="#f4f8f7", foreground=NAVY,
             padding=(10, 8), font=("Segoe UI", 10, "bold"),
         )
         style.configure("TLabelframe", background=APP_BG, foreground=NAVY)
         style.configure("TLabelframe.Label", background=APP_BG, foreground=NAVY,
                         font=("Segoe UI", 10, "bold"))
+        style.configure(
+            "Segmented.TRadiobutton",
+            background="#ffffff",
+            foreground="#65767c",
+            indicatoron=False,
+            padding=(11, 6),
+            font=("Segoe UI", 9),
+        )
+        style.map(
+            "Segmented.TRadiobutton",
+            background=[("selected", TEAL), ("active", "#f0f5f4")],
+            foreground=[("selected", "#ffffff")],
+        )
+        style.configure(
+            "Vacation.Horizontal.TProgressbar",
+            background="#5a9ccd",
+            troughcolor="#e9eff0",
+            bordercolor="#ffffff",
+            thickness=7,
+        )
 
     def _build_ui(self) -> None:
         self.root.title(self.t("window_title"))
@@ -110,8 +141,6 @@ class TimeTrackerApp:
         title_block = ttk.Frame(header)
         title_block.pack(side="left")
         ttk.Label(title_block, text="TimeTool", style="Title.TLabel").pack(anchor="w")
-        ttk.Label(title_block, text=self.t("tagline"),
-                  style="Subtitle.TLabel").pack(anchor="w")
         actions = ttk.Frame(header)
         actions.pack(side="right", anchor="e")
         ttk.Button(actions, text=self.t("open_file"), command=self._open_file).pack(side="left", padx=3)
@@ -120,7 +149,7 @@ class TimeTrackerApp:
 
         self.notebook = ttk.Notebook(self._shell)
         self.notebook.pack(fill="both", expand=True)
-        self.log_tab = ttk.Frame(self.notebook, padding=12)
+        self.log_tab = ttk.Frame(self.notebook, padding=14)
         self.settings_tab = ttk.Frame(self.notebook, padding=16)
         self.notebook.add(self.log_tab, text=self.t("time_log"))
         self.notebook.add(self.settings_tab, text=self.t("defaults_tab"))
@@ -135,29 +164,45 @@ class TimeTrackerApp:
         navigation.pack(fill="x", pady=(0, 9))
         ttk.Button(navigation, text=self.t("previous"),
                    command=lambda: self._navigate_period(-1)).pack(side="left")
-        self.month_label = ttk.Label(navigation, style="Title.TLabel", font=("Segoe UI", 15, "bold"))
+        self.month_label = ttk.Label(
+            navigation, style="Title.TLabel", font=("Segoe UI", 15, "bold"), anchor="center",
+        )
         self.month_label.pack(side="left", expand=True, padx=10)
+        view_modes = ttk.Frame(navigation)
+        view_modes.pack(side="left", padx=(0, 6))
         self.view_mode_var = tk.StringVar(value=self.view_mode)
         for mode in ("week", "month", "year"):
             ttk.Radiobutton(
-                navigation,
+                view_modes,
                 text=self.t(f"view_{mode}"),
                 value=mode,
                 variable=self.view_mode_var,
                 command=self._change_view_mode,
-            ).pack(side="left", padx=3)
+                style="Segmented.TRadiobutton",
+            ).pack(side="left")
         ttk.Button(
             navigation, text=self.t("today"), command=self._go_to_today,
-        ).pack(side="left", padx=(8, 3))
+        ).pack(side="left", padx=3)
         ttk.Button(navigation, text=self.t("next"),
                    command=lambda: self._navigate_period(1)).pack(side="right")
+
+        self.log_content = ttk.Frame(self.log_tab)
+        self.log_content.pack(fill="both", expand=True)
+        self.log_content.columnconfigure(0, weight=1)
+        self.log_content.rowconfigure(0, weight=1)
+        self.log_left = ttk.Frame(self.log_content)
+        self.log_left.grid(row=0, column=0, sticky="nsew", padx=(0, 14))
+        self.log_sidebar = ttk.Frame(self.log_content, width=270)
+        self.log_sidebar.grid(row=0, column=1, sticky="ns")
+        self.log_sidebar.grid_propagate(False)
+        self._build_log_sidebar()
 
         columns = (
             "date", "day", "status", "start", "end", "break",
             "worked", "target", "work_factor", "overtime_factor",
             "difference", "overtime", "credited",
         )
-        self.table_frame = ttk.Frame(self.log_tab)
+        self.table_frame = ttk.Frame(self.log_left)
         self.table_frame.pack(fill="both", expand=True)
         self.table = ttk.Treeview(
             self.table_frame, columns=columns, show="headings", height=17, selectmode="extended",
@@ -178,8 +223,8 @@ class TimeTrackerApp:
         for column in columns:
             self.table.heading(column, text=self.t(heading_keys[column]))
             self.table.column(column, width=widths[column], anchor="center")
-        self.table.tag_configure("special", background="#eee7d9", foreground="#6c542c")
-        self.table.tag_configure("today", background="#d0e4df", foreground="#28594f")
+        self.table.tag_configure("special", background="#f6f7f5", foreground="#68777b")
+        self.table.tag_configure("today", background="#eef7f4", foreground="#28594f")
         self.table.tag_configure(
             "vacation", background="#d1e8f5", foreground="#244f63",
             font=("Segoe UI", 9, "bold"),
@@ -194,7 +239,7 @@ class TimeTrackerApp:
         )
         self.table.tag_configure("excluded", background="#e1e4e6", foreground="#66717b")
         self.table.tag_configure(
-            "missed", background="#f6d6d3", foreground="#8f3028",
+            "missed", background="#fcf0ef", foreground="#8f3028",
         )
         vertical_scrollbar = ttk.Scrollbar(
             self.table_frame, orient="vertical", command=self._scroll_day_table,
@@ -238,10 +283,10 @@ class TimeTrackerApp:
             command=lambda: self._set_selected_day_status(None),
         )
         self.edit_instructions = ttk.Label(
-            self.log_tab,
+            self.log_left,
             text=self.t("edit_instructions"),
             style="Subtitle.TLabel",
-            wraplength=1100,
+            wraplength=900,
         )
         self.edit_instructions.pack(anchor="w", pady=(5, 0))
         self.table.bind("<Motion>", self._on_header_motion, add="+")
@@ -253,7 +298,7 @@ class TimeTrackerApp:
         self.table.bind("<Escape>", self._clear_multi_cell_selection, add="+")
         self.table.bind("<MouseWheel>", self._on_mousewheel, add="+")
 
-        self.year_view_frame = ttk.Frame(self.log_tab)
+        self.year_view_frame = ttk.Frame(self.log_left)
         self.year_calendar_frame = ttk.Frame(self.year_view_frame)
         self.year_calendar_frame.pack(fill="both", expand=True)
         self.year_instructions = ttk.Label(
@@ -313,7 +358,7 @@ class TimeTrackerApp:
         self.year_day_buttons = {}
         self.year_day_colors = {}
 
-        summary = ttk.Frame(self.log_tab, padding=(2, 10))
+        summary = ttk.Frame(self.log_left, padding=(2, 10))
         self.period_summary_frame = summary
         summary.pack(fill="x")
         self.total_label = ttk.Label(summary, font=("Segoe UI", 10, "bold"))
@@ -330,6 +375,154 @@ class TimeTrackerApp:
         self.reset_month_button = ttk.Button(summary, text=self.t("reset_edit"), command=self._reset_month_edit)
         self.reset_month_button.pack(side="right", padx=5)
         ttk.Button(summary, text=self.t("clear_day"), command=self._clear_day).pack(side="right", padx=5)
+
+    def _build_log_sidebar(self) -> None:
+        self.overtime_card = tk.Frame(
+            self.log_sidebar, background=TEAL, padx=20, pady=17,
+        )
+        self.overtime_card.pack(fill="x", pady=(0, 14))
+        tk.Label(
+            self.overtime_card,
+            text=self.t("sidebar_overtime_title"),
+            background=TEAL,
+            foreground="#d2eae5",
+            font=("Segoe UI", 9, "bold"),
+            anchor="w",
+        ).pack(fill="x")
+        self.overtime_value_label = tk.Label(
+            self.overtime_card,
+            text="—",
+            background=TEAL,
+            foreground="#ffffff",
+            font=("Segoe UI", 29, "bold"),
+            anchor="w",
+        )
+        self.overtime_value_label.pack(fill="x", pady=(12, 0))
+        self.overtime_note_label = tk.Label(
+            self.overtime_card,
+            text="",
+            background=TEAL,
+            foreground="#d2eae5",
+            font=("Segoe UI", 9),
+            anchor="w",
+        )
+        self.overtime_note_label.pack(fill="x", pady=(3, 0))
+
+        self.month_card = tk.Frame(
+            self.log_sidebar,
+            background="#ffffff",
+            highlightbackground="#e4eaeb",
+            highlightthickness=1,
+            padx=20,
+            pady=16,
+        )
+        self.month_card.pack(fill="x", pady=(0, 14))
+        tk.Label(
+            self.month_card,
+            text=self.t("sidebar_month_title"),
+            background="#ffffff",
+            foreground=NAVY,
+            font=("Segoe UI", 12, "bold"),
+            anchor="w",
+        ).pack(fill="x", pady=(0, 12))
+        self.sidebar_worked_label = self._add_sidebar_value_row(
+            self.month_card, "sidebar_worked",
+        )
+        self.sidebar_target_label = self._add_sidebar_value_row(
+            self.month_card, "sidebar_target",
+        )
+        self.sidebar_change_label = self._add_sidebar_value_row(
+            self.month_card, "sidebar_balance_change", color=TEAL, bold=True,
+        )
+
+        self.vacation_card = tk.Frame(
+            self.log_sidebar,
+            background="#ffffff",
+            highlightbackground="#e4eaeb",
+            highlightthickness=1,
+            padx=20,
+            pady=16,
+        )
+        self.vacation_card.pack(fill="x")
+        tk.Label(
+            self.vacation_card,
+            text=self.t("sidebar_time_off"),
+            background="#ffffff",
+            foreground=NAVY,
+            font=("Segoe UI", 12, "bold"),
+            anchor="w",
+        ).pack(fill="x", pady=(0, 13))
+        vacation_values = tk.Frame(self.vacation_card, background="#ffffff")
+        vacation_values.pack(fill="x")
+        self.sidebar_vacation_title = tk.Label(
+            vacation_values,
+            text=self.t("sidebar_vacation_remaining"),
+            background="#ffffff",
+            foreground="#819095",
+            font=("Segoe UI", 9),
+            anchor="w",
+        )
+        self.sidebar_vacation_title.pack(side="left")
+        self.sidebar_vacation_value = tk.Label(
+            vacation_values,
+            text="—",
+            background="#ffffff",
+            foreground=NAVY,
+            font=("Segoe UI", 11, "bold"),
+            anchor="e",
+        )
+        self.sidebar_vacation_value.pack(side="right")
+        self.vacation_progress = ttk.Progressbar(
+            self.vacation_card,
+            mode="determinate",
+            maximum=1,
+            value=0,
+            style="Vacation.Horizontal.TProgressbar",
+        )
+        self.vacation_progress.pack(fill="x", pady=(12, 7))
+        self.sidebar_vacation_usage = tk.Label(
+            self.vacation_card,
+            text="",
+            background="#ffffff",
+            foreground="#819095",
+            font=("Segoe UI", 9),
+            anchor="w",
+        )
+        self.sidebar_vacation_usage.pack(fill="x")
+        ttk.Button(
+            self.vacation_card,
+            text=self.t("sidebar_settings"),
+            style="Link.TButton",
+            command=lambda: self.notebook.select(self.settings_tab),
+        ).pack(anchor="w", pady=(10, 0))
+
+    def _add_sidebar_value_row(
+        self,
+        parent: tk.Frame,
+        label_key: str,
+        color: str = "#34484e",
+        bold: bool = False,
+    ) -> tk.Label:
+        row = tk.Frame(parent, background="#ffffff")
+        row.pack(fill="x", pady=5)
+        tk.Label(
+            row,
+            text=self.t(label_key),
+            background="#ffffff",
+            foreground="#819095",
+            font=("Segoe UI", 9),
+            anchor="w",
+        ).pack(side="left")
+        value = tk.Label(
+            row,
+            text="—",
+            background="#ffffff",
+            foreground=color,
+            font=("Segoe UI", 9, "bold" if bold else "normal"),
+            anchor="e",
+        )
+        value.pack(side="right")
+        return value
 
     def _build_account_tab(self) -> None:
         ttk.Label(
@@ -913,7 +1106,7 @@ class TimeTrackerApp:
             if record and has_time_entry else ""
         )
         values = (
-            day.strftime("%d-%m-%Y"),
+            day.strftime("%d.%m.%Y"),
             self.t("weekday_names").split("|")[day.weekday()],
             status,
             start,
@@ -1044,6 +1237,7 @@ class TimeTrackerApp:
             self.period_summary_frame.pack_forget()
             self.year_view_frame.pack(fill="both", expand=True)
             self._refresh_year_calendar()
+            self._update_period_summary()
             self._sync_vacation_balance()
             return
 
@@ -1318,7 +1512,7 @@ class TimeTrackerApp:
             is_focus = day == self.selected_day
             is_selected = day in self._year_selected_days
             color = "#c62828" if is_focus else "#2878b5"
-            background = "#cde8ff" if is_selected else self.year_day_colors[day]
+            background = SELECTED_BG if is_selected else self.year_day_colors[day]
             button.configure(
                 background=background,
                 activebackground=background,
@@ -1345,7 +1539,7 @@ class TimeTrackerApp:
             summary = self._daily_summaries_for_range(day, day)[day]
         self.year_summary_label.configure(text=self.t(
             "year_day_summary",
-            date=day.strftime("%d-%m-%Y"),
+            date=day.strftime("%d.%m.%Y"),
             status=status,
             worked=format_duration(summary.worked_minutes),
             target=format_duration(summary.target_minutes),
@@ -1379,9 +1573,8 @@ class TimeTrackerApp:
             end = start + timedelta(days=6)
             text = self.t(
                 "week_title",
-                week=start.isocalendar()[1],
-                start=start.strftime("%d-%m-%Y"),
-                end=end.strftime("%d-%m-%Y"),
+                start=start.strftime("%d.%m.%Y"),
+                end=end.strftime("%d.%m.%Y"),
             )
         elif self.view_mode == "year":
             text = self.t("year_title", year=self.year)
@@ -1395,9 +1588,8 @@ class TimeTrackerApp:
             last = first + timedelta(days=6)
             period_name = self.t(
                 "week_title",
-                week=first.isocalendar()[1],
-                start=first.strftime("%d-%m-%Y"),
-                end=last.strftime("%d-%m-%Y"),
+                start=first.strftime("%d.%m.%Y"),
+                end=last.strftime("%d.%m.%Y"),
             )
             days = [first + timedelta(days=offset) for offset in range(7)]
         else:
@@ -1419,6 +1611,28 @@ class TimeTrackerApp:
         month_key = f"{self.year:04d}-{self.month:02d}"
         calculated_balance = calculated.get(month_key, 0)
         final_balance = final.get(month_key, calculated_balance)
+        previous_month = self._add_months(date(self.year, self.month, 1), -1)
+        previous_key = previous_month.strftime("%Y-%m")
+        balance_change = final_balance - final.get(previous_key, 0)
+        month_first, month_last = self._month_range(self.year, self.month)
+        month_summaries = self._daily_summaries_for_range(month_first, month_last).values()
+        month_worked = sum(value.worked_minutes for value in month_summaries)
+        month_target = sum(value.target_minutes for value in month_summaries)
+        self.sidebar_worked_label.configure(text=format_duration(month_worked))
+        self.sidebar_target_label.configure(text=format_duration(month_target))
+        self.sidebar_change_label.configure(
+            text=format_duration(balance_change, signed=True),
+        )
+        self.overtime_value_label.configure(
+            text=format_duration(final_balance, signed=True),
+            foreground="#ffc4b8" if final_balance < 0 else "#ffffff",
+        )
+        self.overtime_note_label.configure(
+            text=self.t(
+                "sidebar_overtime_note",
+                value=format_duration(balance_change, signed=True),
+            ),
+        )
         override = self.store.data["month_overrides"].get(month_key)
         self.balance_label.configure(
             text=self.t("accumulated", value=format_duration(final_balance, signed=True))
@@ -1477,6 +1691,21 @@ class TimeTrackerApp:
         self.vacation_usage_label.configure(
             text=self.t("vacation_used_remaining", used=used, remaining=remaining),
             foreground="#9b3b32" if remaining < 0 else "#315e50",
+        )
+        self.sidebar_vacation_value.configure(
+            text=self.t(
+                "sidebar_day_count_singular" if remaining == 1 else "sidebar_day_count_plural",
+                count=remaining,
+            ),
+            foreground="#9b3b32" if remaining < 0 else NAVY,
+        )
+        total = entitlement["annual_days"] + entitlement["carryover_days"]
+        self.sidebar_vacation_usage.configure(
+            text=self.t("sidebar_vacation_used", used=used, total=total),
+        )
+        self.vacation_progress.configure(
+            maximum=max(total, 1),
+            value=min(max(used, 0), max(total, 1)),
         )
         self._sync_care_leave_balance()
 
@@ -1683,7 +1912,7 @@ class TimeTrackerApp:
                 "",
                 "end",
                 values=(
-                    f"{day.strftime('%d-%m-%Y')} · {weekday_names[day.weekday()]}",
+                    f"{day.strftime('%d.%m.%Y')} · {weekday_names[day.weekday()]}",
                     format_duration(daily.target_minutes),
                     format_duration(daily.weighted_work_minutes),
                     format_duration(daily.difference_minutes, signed=True),
@@ -1731,7 +1960,7 @@ class TimeTrackerApp:
                 else self.t("factor_negative", value=f"{negative_factor:g}")
                 if summary.net_difference_minutes < 0 else self.t("factor_neutral")
             )
-            event = self.t("pending_close", date=end.strftime("%d-%m-%Y"))
+            event = self.t("pending_close", date=end.strftime("%d.%m.%Y"))
             effect = self.t(
                 "provisional",
                 value=format_duration(summary.account_adjustment_minutes, signed=True),
@@ -1763,8 +1992,8 @@ class TimeTrackerApp:
         return self.t(
             "week_period",
             week=start.isocalendar()[1],
-            start=start.strftime("%d-%m-%Y"),
-            end=end.strftime("%d-%m-%Y"),
+            start=start.strftime("%d.%m.%Y"),
+            end=end.strftime("%d.%m.%Y"),
         )
 
     def _on_select(self, _event=None) -> None:
@@ -1772,7 +2001,7 @@ class TimeTrackerApp:
         if not selection:
             return
         row_date = self.table.item(selection[0], "values")[0]
-        day, month, year = (int(part) for part in row_date.split("-"))
+        day, month, year = (int(part) for part in row_date.split("."))
         selected = date(year, month, day)
         if selected == self.selected_day:
             return
@@ -1883,7 +2112,7 @@ class TimeTrackerApp:
         }[field_name]
         column_label = self.t(label_key)
         first_text = cells[0][0]
-        day, month, year = (int(part) for part in first_text.split("-"))
+        day, month, year = (int(part) for part in first_text.split("."))
         first_record = self.store.data["records"].get(date(year, month, day).isoformat(), {})
         current_value = first_record.get(field_name, "")
         if field_name == "target" and current_value:
@@ -1901,7 +2130,7 @@ class TimeTrackerApp:
         changes = {}
         try:
             for date_text, cell_field in cells:
-                day, month, year = (int(part) for part in date_text.split("-"))
+                day, month, year = (int(part) for part in date_text.split("."))
                 key = date(year, month, day).isoformat()
                 old_records[key] = self.store.data["records"].get(key)
                 record = dict(old_records[key] or {})
@@ -1955,7 +2184,7 @@ class TimeTrackerApp:
             if iid:
                 date_text = self.table.item(iid, "values")[0]
                 day_number, month_number, year_number = (
-                    int(part) for part in date_text.split("-")
+                    int(part) for part in date_text.split(".")
                 )
                 day = date(year_number, month_number, day_number)
 
@@ -1968,7 +2197,7 @@ class TimeTrackerApp:
         dialog.resizable(False, False)
         ttk.Label(
             dialog,
-            text=day.strftime("%d-%m-%Y"),
+            text=day.strftime("%d.%m.%Y"),
             font=("Segoe UI", 10, "bold"),
         ).grid(row=0, column=0, columnspan=2, padx=14, pady=(12, 6), sticky="w")
         variables = {}
@@ -2111,7 +2340,7 @@ class TimeTrackerApp:
         for iid in selected:
             date_text = self.table.item(iid, "values")[0]
             day_number, month_number, year_number = (
-                int(part) for part in date_text.split("-")
+                int(part) for part in date_text.split(".")
             )
             days.append(date(year_number, month_number, day_number))
         return days
@@ -2161,7 +2390,7 @@ class TimeTrackerApp:
         entry.destroy()
 
         try:
-            day, month, year = (int(part) for part in date_text.split("-"))
+            day, month, year = (int(part) for part in date_text.split("."))
             day_key = date(year, month, day).isoformat()
             record = dict(self.store.data["records"].get(day_key, {}))
             self._apply_cell_value(record, field_name, value)

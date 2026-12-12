@@ -4,8 +4,9 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 from timetool.app import TimeTrackerApp
-from timetool.domain import DaySummary
+from timetool.domain import DaySummary, format_duration
 from timetool.holidays import austrian_holidays
+from timetool.i18n import translate
 
 
 class ContextMenuTests(unittest.TestCase):
@@ -23,6 +24,146 @@ class ContextMenuTests(unittest.TestCase):
         app.table.selection_set.assert_called_once_with("day-row")
         app.day_context_menu.tk_popup.assert_called_once_with(30, 40)
         app.day_context_menu.destroy.assert_not_called()
+
+
+class DateDisplayTests(unittest.TestCase):
+    def test_week_title_uses_dotted_dates_and_spaced_separator(self):
+        app = object.__new__(TimeTrackerApp)
+        app.language = "en"
+        app.view_mode = "week"
+        app.selected_day = date(2026, 6, 17)
+        app.year = 2026
+        app.month = 6
+        app.month_label = Mock()
+        app.t = lambda key, **values: translate("en", key, **values)
+
+        TimeTrackerApp._update_navigation_title(app)
+
+        app.month_label.configure.assert_called_once_with(
+            text="15.06.2026 - 21.06.2026",
+        )
+
+    def test_day_table_displays_dotted_dates(self):
+        app = object.__new__(TimeTrackerApp)
+        app.language = "en"
+        app.store = SimpleNamespace(data={
+            "records": {},
+            "default_lunch_minutes": 30,
+            "overtime_factor": 1.5,
+        })
+        app.t = lambda key, **values: {
+            "weekday_names": "Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday",
+            "workday": "Workday",
+        }[key]
+        app._is_missed_past_workday = Mock(return_value=False)
+
+        values, _ = TimeTrackerApp._day_row(
+            app, date(2026, 6, 15), DaySummary(0, 480, 0, 0),
+        )
+
+        self.assertEqual(values[0], "15.06.2026")
+
+    def test_table_selection_parses_dotted_dates(self):
+        app = object.__new__(TimeTrackerApp)
+        app.table = Mock()
+        app.table.selection.return_value = ("2026-06-15",)
+        app.table.item.return_value = ("15.06.2026",)
+        app.selected_day = date(2026, 6, 14)
+        app.year = 2026
+        app.month = 6
+        app._update_navigation_title = Mock()
+        app._update_period_summary = Mock()
+        app._sync_vacation_balance = Mock()
+
+        TimeTrackerApp._on_select(app)
+
+        self.assertEqual(app.selected_day, date(2026, 6, 15))
+        app._update_navigation_title.assert_called_once_with()
+        app._update_period_summary.assert_not_called()
+
+
+class SidebarSummaryTests(unittest.TestCase):
+    def test_sidebar_displays_month_totals_and_accumulated_balance(self):
+        app = object.__new__(TimeTrackerApp)
+        app.language = "en"
+        app.year = 2026
+        app.month = 12
+        app.view_mode = "month"
+        app._visible_day_summaries = {
+            date(2026, 12, 1): DaySummary(480, 420, 0, 0, 480, 60),
+        }
+        app.total_label = Mock()
+        app.balance_label = Mock()
+        app.edited_label = Mock()
+        app.reset_month_button = Mock()
+        app.sidebar_worked_label = Mock()
+        app.sidebar_target_label = Mock()
+        app.sidebar_change_label = Mock()
+        app.overtime_value_label = Mock()
+        app.overtime_note_label = Mock()
+        app.store = SimpleNamespace(data={"month_overrides": {}})
+        month_summary = DaySummary(1500, 1320, 0, 0, 1500, 180)
+        app._daily_summaries_for_range = Mock(return_value={
+            date(2026, 12, 1): month_summary,
+        })
+        app._period_summaries_for_month = Mock(return_value=(
+            {},
+            {"2026-11": 60, "2026-12": 180},
+            {"2026-11": 90, "2026-12": 210},
+            {},
+        ))
+        app.t = lambda key, **values: translate("en", key, **values)
+
+        TimeTrackerApp._update_period_summary(app)
+
+        app.sidebar_worked_label.configure.assert_called_once_with(
+            text=format_duration(1500),
+        )
+        app.sidebar_target_label.configure.assert_called_once_with(
+            text=format_duration(1320),
+        )
+        app.sidebar_change_label.configure.assert_called_once_with(
+            text=format_duration(120, signed=True),
+        )
+        app.overtime_value_label.configure.assert_called_once_with(
+            text=format_duration(210, signed=True),
+            foreground="#ffffff",
+        )
+
+    def test_sidebar_vacation_balance_shows_remaining_and_used_days(self):
+        app = object.__new__(TimeTrackerApp)
+        app.year = 2026
+        app.language = "en"
+        app.store = SimpleNamespace(data={
+            "vacation_entitlements": {
+                "2026": {"annual_days": 25, "carryover_days": 2},
+            },
+            "care_leave_entitlements": {},
+            "records": {"2026-01-02": {"day_status": "vacation"}},
+        })
+        app.vacation_year_label = Mock()
+        app.annual_vacation_var = Mock()
+        app.vacation_carryover_var = Mock()
+        app.vacation_usage_label = Mock()
+        app.sidebar_vacation_value = Mock()
+        app.sidebar_vacation_usage = Mock()
+        app.vacation_progress = Mock()
+        app._sync_care_leave_balance = Mock()
+        app.t = lambda key, **values: translate("en", key, **values)
+
+        TimeTrackerApp._sync_vacation_balance(app)
+
+        app.sidebar_vacation_value.configure.assert_called_once_with(
+            text="26 days",
+            foreground="#263b40",
+        )
+        app.sidebar_vacation_usage.configure.assert_called_once_with(
+            text="Used 1 of 27 days",
+        )
+        app.vacation_progress.configure.assert_called_once_with(
+            maximum=27,
+            value=1,
+        )
 
 
 class YearCalendarTests(unittest.TestCase):
@@ -166,15 +307,15 @@ class YearCalendarTests(unittest.TestCase):
         self.app._update_year_day_selection()
 
         focused_button.configure.assert_called_once_with(
-            background="#cde8ff",
-            activebackground="#cde8ff",
+            background="#b8c0c3",
+            activebackground="#b8c0c3",
             highlightbackground="#c62828",
             highlightcolor="#c62828",
             highlightthickness=2,
         )
         selected_button.configure.assert_called_once_with(
-            background="#cde8ff",
-            activebackground="#cde8ff",
+            background="#b8c0c3",
+            activebackground="#b8c0c3",
             highlightbackground="#2878b5",
             highlightcolor="#2878b5",
             highlightthickness=2,

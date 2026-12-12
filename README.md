@@ -89,7 +89,8 @@ result is multiplied by the negative-hours factor (or `1.0`) and deducted.
 Open periods remain provisional until they end, and the account can go below
 zero.
 
-The date format in the log is `DD-MM-YYYY`. Weekends and nationwide Austrian
+The date format in the log is `DD.MM.YYYY`. Week view displays the date range
+as `DD.MM.YYYY - DD.MM.YYYY`. Weekends and nationwide Austrian
 public holidays have no default target; a date-specific target can override
 that. Regional/state-specific holidays are not included.
 
