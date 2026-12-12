@@ -1507,8 +1507,12 @@ class TimeTrackerApp:
         self.day_context_menu.tk_popup(event.x_root, event.y_root)
         return "break"
 
-    def _update_year_day_selection(self) -> None:
-        for day, button in self.year_day_buttons.items():
+    def _update_year_day_selection(self, days: set[date] | None = None) -> None:
+        days_to_update = self.year_day_buttons if days is None else days
+        for day in days_to_update:
+            button = self.year_day_buttons.get(day)
+            if button is None:
+                continue
             is_focus = day == self.selected_day
             is_selected = day in self._year_selected_days
             color = "#c62828" if is_focus else "#2878b5"
@@ -2329,7 +2333,40 @@ class TimeTrackerApp:
             )
             return
         self._clear_multi_cell_selection()
-        self._refresh_month()
+        if self.view_mode == "year":
+            self._update_year_day_statuses(
+                [date.fromisoformat(key) for key in day_keys],
+            )
+        else:
+            self._refresh_month()
+
+    def _update_year_day_statuses(self, changed_days: list[date]) -> None:
+        affected_periods = set()
+        for day in changed_days:
+            if self.store.data["overtime_period"] == "month":
+                affected_periods.add(self._month_range(day.year, day.month))
+            else:
+                start = day - timedelta(days=day.weekday())
+                affected_periods.add((start, start + timedelta(days=6)))
+
+        updated_days = set()
+        for first, last in affected_periods:
+            summaries = self._daily_summaries_for_range(first, last)
+            self._visible_day_summaries.update(summaries)
+            for day, summary in summaries.items():
+                if day not in self.year_day_buttons:
+                    continue
+                record = self.store.data["records"].get(day.isoformat(), {})
+                holiday = day in austrian_holidays(day.year, self.language)
+                self.year_day_colors[day] = self._year_day_color(
+                    day, record, holiday, summary,
+                )
+                updated_days.add(day)
+
+        self._update_year_day_selection(updated_days)
+        self._update_year_day_summary()
+        self._update_period_summary()
+        self._sync_vacation_balance()
 
     def _selected_calendar_days(self) -> list[date]:
         if self.view_mode == "year":

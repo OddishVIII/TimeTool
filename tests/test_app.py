@@ -334,6 +334,7 @@ class YearCalendarTests(unittest.TestCase):
         self.app.selected_day = date(2026, 1, 2)
         self.app._year_selected_days = selected_days
         self.app._clear_multi_cell_selection = Mock()
+        self.app._update_year_day_statuses = Mock()
         self.app._refresh_month = Mock()
         self.app.store.save = Mock()
 
@@ -345,7 +346,10 @@ class YearCalendarTests(unittest.TestCase):
             {day.isoformat() for day in selected_days},
         )
         self.app.store.save.assert_called_once_with()
-        self.app._refresh_month.assert_called_once_with()
+        self.app._update_year_day_statuses.assert_called_once_with(
+            sorted(selected_days),
+        )
+        self.app._refresh_month.assert_not_called()
 
     def test_care_leave_status_action_applies_to_selected_dates(self):
         selected_day = date(2026, 1, 2)
@@ -353,6 +357,7 @@ class YearCalendarTests(unittest.TestCase):
         self.app.selected_day = selected_day
         self.app._year_selected_days = {selected_day}
         self.app._clear_multi_cell_selection = Mock()
+        self.app._update_year_day_statuses = Mock()
         self.app._refresh_month = Mock()
         self.app.store.save = Mock()
 
@@ -363,7 +368,82 @@ class YearCalendarTests(unittest.TestCase):
             "care_leave",
         )
         self.app.store.save.assert_called_once_with()
+        self.app._update_year_day_statuses.assert_called_once_with([selected_day])
+        self.app._refresh_month.assert_not_called()
+
+    def test_day_status_action_in_month_view_keeps_table_refresh(self):
+        selected_day = date(2026, 1, 2)
+        self.app.view_mode = "month"
+        self.app._selected_calendar_days = Mock(return_value=[selected_day])
+        self.app._clear_multi_cell_selection = Mock()
+        self.app._update_year_day_statuses = Mock()
+        self.app._refresh_month = Mock()
+        self.app.store.save = Mock()
+
+        self.app._set_selected_day_status("sick")
+
+        self.app.store.save.assert_called_once_with()
         self.app._refresh_month.assert_called_once_with()
+        self.app._update_year_day_statuses.assert_not_called()
+
+    def test_year_status_update_recalculates_only_the_affected_week(self):
+        first_day = date(2026, 1, 2)
+        second_day = date(2026, 1, 3)
+        summary = DaySummary(480, 480, 0, 0)
+        self.app.store.data["records"][first_day.isoformat()] = {"day_status": "vacation"}
+        self.app.year_day_buttons = {first_day: Mock(), second_day: Mock()}
+        self.app.year_day_colors = {}
+        self.app._visible_day_summaries = {}
+        self.app._year_selected_days = {first_day}
+        self.app.selected_day = first_day
+        self.app._daily_summaries_for_range = Mock(return_value={
+            first_day: summary,
+            second_day: summary,
+        })
+        self.app._year_day_color = Mock(return_value="#cce8d5")
+        self.app._update_year_day_summary = Mock()
+        self.app._update_period_summary = Mock()
+        self.app._sync_vacation_balance = Mock()
+
+        TimeTrackerApp._update_year_day_statuses(
+            self.app, [first_day, second_day],
+        )
+
+        self.app._daily_summaries_for_range.assert_called_once_with(
+            date(2025, 12, 29),
+            date(2026, 1, 4),
+        )
+        self.assertEqual(self.app.year_day_colors[first_day], "#cce8d5")
+        self.assertEqual(self.app.year_day_colors[second_day], "#cce8d5")
+        self.app.year_day_buttons[first_day].configure.assert_called_once()
+        self.app.year_day_buttons[second_day].configure.assert_called_once()
+        self.app._update_year_day_summary.assert_called_once_with()
+        self.app._update_period_summary.assert_called_once_with()
+        self.app._sync_vacation_balance.assert_called_once_with()
+
+    def test_year_status_update_recalculates_the_affected_month(self):
+        selected_day = date(2026, 5, 15)
+        summary = DaySummary(480, 480, 0, 0)
+        self.app.store.data["overtime_period"] = "month"
+        self.app.year_day_buttons = {selected_day: Mock()}
+        self.app.year_day_colors = {}
+        self.app._visible_day_summaries = {}
+        self.app._year_selected_days = {selected_day}
+        self.app.selected_day = selected_day
+        self.app._daily_summaries_for_range = Mock(return_value={
+            selected_day: summary,
+        })
+        self.app._year_day_color = Mock(return_value="#cce8d5")
+        self.app._update_year_day_summary = Mock()
+        self.app._update_period_summary = Mock()
+        self.app._sync_vacation_balance = Mock()
+
+        TimeTrackerApp._update_year_day_statuses(self.app, [selected_day])
+
+        self.app._daily_summaries_for_range.assert_called_once_with(
+            date(2026, 5, 1),
+            date(2026, 5, 31),
+        )
 
     def test_care_leave_balance_uses_only_the_current_year_entitlement(self):
         app = object.__new__(TimeTrackerApp)
