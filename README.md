@@ -130,11 +130,43 @@ The file contains settings, day records, period selection, and month-end
 adjustments; it can be copied to another computer or user. The app does not send
 data anywhere. Version 1 files are upgraded when opened and saved.
 
+## Web app setup
+
+An initial installable web version is in `web/`. It is a static site: GitHub
+Pages hosts the app, while Google Drive stores the visible `TimeTool data.json`
+file. The web version currently supports daily entries and importing/exporting
+JSON; the desktop app's full calendar, overtime, and settings features have not
+yet been migrated.
+
+To publish it:
+
+1. In the GitHub repository, open **Settings → Pages** and set the source to
+   **GitHub Actions**.
+2. Push a change to `main` that includes `web/` and
+   `.github/workflows/pages.yml`, or run the **Deploy TimeTool web app** workflow
+   manually. The site URL will be `https://oddishviii.github.io/TimeTool/`.
+3. In Google Cloud Console, create a project, enable the Google Drive API, and
+   configure an OAuth consent screen. Add your Google account as a test user.
+   Create a **Web application** OAuth client and add
+   `https://oddishviii.github.io` as an authorized JavaScript origin. The Drive
+   scope used by the app is `drive.file`.
+4. Put the OAuth client ID in `web/config.js` as the value of
+   `googleClientId`, then push that change to deploy the configured site.
+
+The client ID is public configuration, not a password. Do not put a client
+secret, access token, or personal time data in the repository. The web app
+creates a JSON file in the root of Drive and checks its revision before saving
+to help prevent overwriting a change made on another device. Use **Import
+JSON** to move an existing desktop data file into Drive. The PWA can be opened
+in a browser or installed from its browser menu; Drive access requires an
+internet connection.
+
 ## Project layout
 
 ```text
 main.py                    Application entry point
 example_time_data.json     Filled example data for trying the app
+web/                       Installable web app and Google Drive client
 timetool/
   app.py                   Tkinter interface and file workflows
   domain.py                Time validation and period/overtime calculations

@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#183c3b">
+    <meta name="description" content="A personal work-time and overtime tracker.">
+    <title>TimeTool</title>
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="icon" href="./icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="./styles.css">
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <script src="./config.js" defer></script>
+    <script src="./app.js" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="TimeTool home">
+        <span class="brand-mark" aria-hidden="true">T</span>
+        <span>TimeTool</span>
+      </a>
+      <div class="account">
+        <span id="connectionLabel" class="connection-label">Not connected</span>
+        <button id="connectButton" class="button button-light" type="button">Connect Google Drive</button>
+        <button id="disconnectButton" class="button button-light" type="button" hidden>Disconnect</button>
+      </div>
+    </header>
+
+    <main class="page">
+      <section class="intro">
+        <div>
+          <p class="eyebrow">YOUR WORK, AT A GLANCE</p>
+          <h1>A calmer way to track your time.</h1>
+          <p class="intro-copy">Your time data stays in your Google Drive. Sign in to open or create your TimeTool file.</p>
+        </div>
+        <div class="intro-note">
+          <span class="note-icon" aria-hidden="true">↗</span>
+          <span>One Drive file, available on your devices</span>
+        </div>
+      </section>
+
+      <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+
+      <section id="setupCard" class="card setup-card">
+        <div class="setup-icon" aria-hidden="true">☁</div>
+        <div>
+          <h2>Connect your storage</h2>
+          <p id="setupText">Sign in with Google to create or open your TimeTool data file.</p>
+          <p class="privacy-note">TimeTool only requests access to files it creates. Your data is not included in this website.</p>
+        </div>
+      </section>
+
+      <section id="tracker" class="tracker" hidden>
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">DAILY LOG</p>
+            <h2>Record your day</h2>
+          </div>
+          <div class="file-actions">
+            <button id="reloadButton" class="button button-light" type="button">Reload</button>
+            <button id="exportButton" class="button button-light" type="button">Download backup</button>
+            <button id="importButton" class="button button-light" type="button">Import JSON</button>
+            <input id="importFile" type="file" accept="application/json,.json" hidden>
+          </div>
+        </div>
+
+        <div class="tracker-grid">
+          <form id="dayForm" class="card entry-card">
+            <div class="card-heading">
+              <div>
+                <h3>Time entry</h3>
+                <p>Changes are saved to Google Drive when you press Save.</p>
+              </div>
+              <label class="date-field" for="entryDate">
+                <span>Date</span>
+                <input id="entryDate" name="date" type="date" required>
+              </label>
+            </div>
+
+            <div class="form-grid">
+              <label for="startTime">Start
+                <input id="startTime" name="start" type="time">
+              </label>
+              <label for="endTime">End
+                <input id="endTime" name="end" type="time">
+              </label>
+              <label for="breakMinutes">Break (minutes)
+                <input id="breakMinutes" name="break" type="number" min="0" max="1440" step="1">
+              </label>
+              <label for="dayStatus">Day type
+                <select id="dayStatus" name="status">
+                  <option value="">Normal workday</option>
+                  <option value="vacation">Vacation</option>
+                  <option value="care_leave">Care leave</option>
+                  <option value="sick">Sick leave</option>
+                  <option value="excluded">Excluded</option>
+                </select>
+              </label>
+              <label for="targetHours">Target override (hours)
+                <input id="targetHours" name="target" type="number" min="0" max="24" step="any" placeholder="Use schedule">
+              </label>
+            </div>
+
+            <div class="entry-summary">
+              <div>
+                <span class="summary-label">Worked</span>
+                <strong id="workedSummary">0:00</strong>
+              </div>
+              <div>
+                <span class="summary-label">Target</span>
+                <strong id="targetSummary">0:00</strong>
+              </div>
+              <div>
+                <span class="summary-label">Difference</span>
+                <strong id="differenceSummary">0:00</strong>
+              </div>
+            </div>
+
+            <div class="form-footer">
+              <span class="muted">Use 24-hour time. Break is in whole minutes.</span>
+              <button class="button button-primary" type="submit">Save day</button>
+            </div>
+          </form>
+
+          <aside class="card file-card">
+            <p class="eyebrow">CONNECTED FILE</p>
+            <h3 id="fileName">TimeTool data.json</h3>
+            <p id="fileDescription" class="muted">Stored in the root of your Google Drive.</p>
+            <div class="file-divider"></div>
+            <p class="eyebrow">RECENT ENTRIES</p>
+            <div id="recentEntries" class="recent-entries"></div>
+          </aside>
+        </div>
+
+        <p class="migration-note">This web version is an initial daily-log release. The desktop app’s full overtime, calendar, and settings features are not migrated yet.</p>
+      </section>
+
+      <footer class="footer">
+        <span>TimeTool</span>
+        <span>Install from your browser menu to use it like an app.</span>
+      </footer>
+    </main>
+  </body>
+</html>
