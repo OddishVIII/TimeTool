@@ -1,517 +1,1432 @@
-(() => {
-  "use strict";
+import {
+  DEFAULT_DATA,
+  addDays,
+  addMonths,
+  austrianHolidays,
+  dateFromKey,
+  dateKey,
+  dailySummariesForRange,
+  formatDate,
+  formatDuration,
+  formatMonth,
+  hoursToMinutes,
+  localToday,
+  mondayOf,
+  monthEnd,
+  monthStart,
+  normalizeData,
+  parseDuration,
+  periodSummariesForMonth,
+  recordWorkedMinutes,
+} from "./domain.js";
 
-  const DRIVE_API = "https://www.googleapis.com/drive/v3";
-  const UPLOAD_API = "https://www.googleapis.com/upload/drive/v3";
-  const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
-  const FILE_NAME = "TimeTool data.json";
-  const DEFAULT_DATA = {
-    version: 2,
-    weekly_hours: {
-      "0": 8,
-      "1": 8,
-      "2": 8,
-      "3": 8,
-      "4": 8,
-      "5": 0,
-      "6": 0,
+const DRIVE_API = "https://www.googleapis.com/drive/v3";
+const UPLOAD_API = "https://www.googleapis.com/upload/drive/v3";
+const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
+const DEFAULT_FILE_NAME = "TimeTool data.json";
+
+const TEXT = {
+  en: {
+    eyebrow: "YOUR WORK, AT A GLANCE", headline: "A calmer way to track your time.",
+    intro: "Your time data stays in your Google Drive. Sign in to open or create your TimeTool file.",
+    introNote: "One Drive file, available on your devices", setupTitle: "Connect your storage",
+    privacy: "TimeTool only requests access to files it creates. Your data is not included in this website.",
+    workspace: "WORKSPACE", workspaceTitle: "Time overview", reload: "Reload",
+    export: "Download JSON", import: "Import JSON", saveAs: "Save copy to Drive",
+    timeLog: "Time log", overtimeAccount: "Overtime account", settings: "Settings",
+    openDriveFile: "Open Drive file",
+    today: "Today", week: "Week", month: "Month", year: "Year",
+    selectMultiple: "Select multiple", selected: "{count} selected", setStatus: "Set status", date: "Date",
+    normalWorkday: "Normal workday", vacation: "Vacation", careLeave: "Care leave",
+    sick: "Sick leave", excluded: "Excluded", apply: "Apply", batchEdit: "Batch edit",
+    clearSelected: "Clear selected", worked: "Worked", weighted: "Weighted",
+    target: "Target", difference: "Difference", overtime: "Overtime", credited: "Credited overtime",
+    entry: "Entry", missed: "Missed day", holiday: "Holiday", weekend: "Weekend",
+    accountHistory: "Monthly overtime account",
+    accountHelp: "Closed periods add to the account. Open periods remain provisional until they close.",
+    change: "Change", calculatedBalance: "Calculated balance", accountBalance: "Account balance",
+    actions: "Actions", edit: "Edit", reset: "Reset", currentPeriod: "Current period",
+    weeklySchedule: "Expected hours per weekday", defaultBreak: "Default break (minutes)",
+    standardDay: "Standard day (hours)", defaultFactor: "Overtime factor for plus hours",
+    period: "Overtime period", calendarWeek: "Calendar week (Mon–Sun)",
+    calendarMonth: "Calendar month",
+    negativeFactorToggle: "Use a separate factor for negative balances",
+    negativeFactor: "Factor for minus hours", language: "Language", saveSettings: "Save settings",
+    vacationBalance: "Vacation days", annualVacation: "Annual vacation",
+    carryover: "Carryover from previous year", saveVacation: "Save vacation",
+    careLeaveBalance: "Care-leave days", annualCareLeave: "Annual entitlement",
+    saveCareLeave: "Save care leave",
+    settingsHelp: "Work factor adjusts the day's work before comparison with target. Overtime is settled within each selected period. Weekends and Austrian nationwide holidays have no default target; vacation, care leave and sick days count as the standard day. An optional negative-hours factor can change how deficits affect the account.",
+    start: "Start", end: "End", breakMinutes: "Break (minutes)", dayType: "Day type",
+    targetOverride: "Target override (H:MM or hours)", workFactor: "Work factor",
+    overtimeFactor: "Overtime factor", clearDay: "Clear day", cancel: "Cancel",
+    save: "Save", dayEntry: "DAY ENTRY", editSelected: "Edit selected days",
+    field: "Field", value: "Value", manualAdjustment: "MANUAL MONTH-END ADJUSTMENT",
+    closingBalance: "Closing balance (H:MM; negative allowed)", footer: "Install from your browser menu to use it like an app.",
+    connected: "Connected to Google Drive", disconnected: "Not connected",
+    configured: "Sign in with Google to create or open your TimeTool data file.",
+    missingConfig: "Add a Google OAuth client ID to web/config.js to enable Drive sign-in, then publish the site again.",
+    opened: "Opened “{name}” from Google Drive.", created: "Created “{name}” in your Google Drive.",
+    saved: "Saved to Google Drive.", reloaded: "Reloaded the latest file from Google Drive.",
+    imported: "Imported and saved the JSON file to Google Drive.",
+    importedConfirm: "Replace the current TimeTool data in Google Drive with this file?",
+    unsaved: "This file changed on another device. Reload from Drive before saving to avoid overwriting newer data.",
+    missingFile: "The TimeTool file could not be found in Google Drive.",
+    disconnectMessage: "Disconnected. Your file remains in Google Drive.",
+    noEntries: "No time records for this period.", holidayDay: "Holiday",
+    incomplete: "Incomplete", workday: "Workday", vacationUsed: "Used {used} · Remaining {remaining}",
+    careUsed: "Used {used} · Remaining {remaining}", monthTitle: "{month}",
+    weekTitle: "{start} – {end}", yearTitle: "{year}", pending: "Provisional",
+    accountPeriodText: "Overtime is balanced within a {period}. Surpluses are credited using the daily overtime factors; deficits are deducted using the configured negative factor.",
+    periodWeek: "week", periodMonth: "month", calculatedAtEdit: "Calculated balance at edit: {value}",
+    overrideInfo: "Manual closing balance: {value}", noHoliday: "No target",
+    selectAtLeastOne: "Select at least one day first.",
+    calculatedAtEdit: "Calculated at edit: {value}",
+    saveCopyPrompt: "Name for the new Drive data file:", saveCopyDefault: "TimeTool data copy.json",
+    saveCopyDone: "Saved a new Drive file named “{name}”.",
+    clearConfirm: "Clear all records for {count} selected day(s)?",
+    resetConfirm: "Reset the manual balance adjustment for {month}?",
+    error: "Error", savedSettings: "Settings saved.", savedLeave: "Leave balance saved.",
+  },
+  de: {
+    eyebrow: "IHRE ARBEITSZEIT AUF EINEN BLICK", headline: "Arbeitszeit einfach im Blick.",
+    intro: "Ihre Zeitdaten bleiben in Google Drive. Melden Sie sich an, um Ihre TimeTool-Datei zu öffnen oder zu erstellen.",
+    introNote: "Eine Drive-Datei auf all Ihren Geräten", setupTitle: "Speicher verbinden",
+    privacy: "TimeTool greift nur auf Dateien zu, die es selbst erstellt. Ihre Daten sind nicht Teil dieser Website.",
+    workspace: "ARBEITSBEREICH", workspaceTitle: "Zeitübersicht", reload: "Neu laden",
+    export: "JSON herunterladen", import: "JSON importieren", saveAs: "Kopie in Drive speichern",
+    timeLog: "Zeiterfassung", overtimeAccount: "Überstundenkonto", settings: "Einstellungen",
+    openDriveFile: "Drive-Datei öffnen",
+    today: "Heute", week: "Woche", month: "Monat", year: "Jahr",
+    selectMultiple: "Mehrere auswählen", selected: "{count} ausgewählt", setStatus: "Status setzen", date: "Datum",
+    normalWorkday: "Normaler Arbeitstag", vacation: "Urlaub", careLeave: "Pflegeurlaub",
+    sick: "Krankenstand", excluded: "Nicht mitzählen", apply: "Anwenden",
+    batchEdit: "Sammelbearbeitung", clearSelected: "Auswahl leeren", worked: "Gearbeitet",
+    weighted: "Gewichtet", target: "Soll", difference: "Differenz", overtime: "ÜS-Anteil",
+    credited: "Angerechnete Überstunden", entry: "Eintrag", missed: "Versäumter Arbeitstag",
+    holiday: "Feiertag", weekend: "Wochenende", accountHistory: "Monatlicher Überstundenverlauf",
+    accountHelp: "Abgeschlossene Zeiträume werden verbucht. Offene Zeiträume bleiben bis zum Abschluss vorläufig.",
+    change: "Änderung", calculatedBalance: "Berechneter Stand", accountBalance: "Kontostand",
+    actions: "Aktionen", edit: "Bearbeiten", reset: "Zurücksetzen", currentPeriod: "Aktueller Zeitraum",
+    weeklySchedule: "Geplante Stunden pro Wochentag", defaultBreak: "Standardpause (Minuten)",
+    standardDay: "Standardtag (Stunden)", defaultFactor: "ÜS-Faktor für Plusstunden",
+    period: "Abrechnungszeitraum", calendarWeek: "Kalenderwoche (Montag–Sonntag)",
+    calendarMonth: "Kalendermonat",
+    negativeFactorToggle: "Eigenen Faktor für Minusstunden verwenden",
+    negativeFactor: "Faktor für Minusstunden", language: "Sprache", saveSettings: "Einstellungen speichern",
+    vacationBalance: "Urlaubstage", annualVacation: "Jahresurlaub",
+    carryover: "Übertrag aus Vorjahr", saveVacation: "Urlaub speichern",
+    careLeaveBalance: "Pflegeurlaubstage", annualCareLeave: "Jahresanspruch",
+    saveCareLeave: "Pflegeurlaub speichern",
+    settingsHelp: "Der Arbeitsfaktor verändert die Arbeitszeit vor dem Vergleich mit dem Soll. Überstunden werden innerhalb des gewählten Zeitraums verrechnet. Wochenenden und österreichweite Feiertage haben standardmäßig kein Soll; Urlaub, Pflegeurlaub und Krankenstand zählen mit den Standardstunden. Ein eigener Minusstundenfaktor kann beeinflussen, wie Defizite das Konto verändern.",
+    start: "Beginn", end: "Ende", breakMinutes: "Pause (Minuten)", dayType: "Tagestyp",
+    targetOverride: "Soll überschreiben (H:MM oder Stunden)", workFactor: "Arbeitsfaktor",
+    overtimeFactor: "ÜS-Faktor", clearDay: "Tag leeren", cancel: "Abbrechen",
+    save: "Speichern", dayEntry: "TAGESEINTRAG", editSelected: "Ausgewählte Tage bearbeiten",
+    field: "Feld", value: "Wert", manualAdjustment: "MANUELLE MONATSÄNDERUNG",
+    closingBalance: "Monatsendstand (H:MM; Minus möglich)", footer: "Über das Browsermenü wie eine App installieren.",
+    connected: "Mit Google Drive verbunden", disconnected: "Nicht verbunden",
+    configured: "Melden Sie sich mit Google an, um Ihre TimeTool-Datei zu erstellen oder zu öffnen.",
+    missingConfig: "Fügen Sie eine Google-OAuth-Client-ID zu web/config.js hinzu und veröffentlichen Sie die Website erneut.",
+    opened: "„{name}“ aus Google Drive geöffnet.", created: "„{name}“ in Google Drive erstellt.",
+    saved: "In Google Drive gespeichert.", reloaded: "Neueste Datei aus Google Drive geladen.",
+    imported: "JSON-Datei importiert und in Google Drive gespeichert.",
+    importedConfirm: "Die aktuelle TimeTool-Datei in Google Drive durch diese Datei ersetzen?",
+    unsaved: "Die Datei wurde auf einem anderen Gerät geändert. Laden Sie sie vor dem Speichern neu, damit neuere Daten nicht überschrieben werden.",
+    missingFile: "Die TimeTool-Datei wurde in Google Drive nicht gefunden.",
+    disconnectMessage: "Getrennt. Ihre Datei bleibt in Google Drive.",
+    noEntries: "Keine Zeiteinträge für diesen Zeitraum.", holidayDay: "Feiertag",
+    incomplete: "Unvollständig", workday: "Arbeitstag",
+    vacationUsed: "Verbraucht {used} · Verbleibend {remaining}",
+    careUsed: "Verbraucht {used} · Verbleibend {remaining}", monthTitle: "{month}",
+    weekTitle: "{start} – {end}", yearTitle: "{year}", pending: "Vorläufig",
+    accountPeriodText: "Mehr- und Minderstunden werden innerhalb einer {period} verrechnet. Plusstunden werden mit den Tagesfaktoren gutgeschrieben; Minusstunden mit dem eingestellten Faktor abgezogen.",
+    periodWeek: "Woche", periodMonth: "Monat", calculatedAtEdit: "Berechneter Stand zum Änderungszeitpunkt: {value}",
+    overrideInfo: "Manueller Monatsendstand: {value}", noHoliday: "Kein Soll",
+    selectAtLeastOne: "Wählen Sie zuerst mindestens einen Tag aus.",
+    calculatedAtEdit: "Berechnet bei der Änderung: {value}",
+    saveCopyPrompt: "Name der neuen Drive-Datei:", saveCopyDefault: "TimeTool Datenkopie.json",
+    saveCopyDone: "Neue Drive-Datei „{name}“ gespeichert.",
+    clearConfirm: "Alle Einträge für {count} ausgewählte Tage leeren?",
+    resetConfirm: "Manuelle Monatsänderung für {month} zurücksetzen?",
+    error: "Fehler", savedSettings: "Einstellungen gespeichert.", savedLeave: "Urlaubsanspruch gespeichert.",
+  },
+};
+
+const ERROR_TEXT = {
+  de: [
+    ["Time must use 24-hour HH:MM format.", "Die Zeit muss im 24-Stunden-Format HH:MM angegeben werden."],
+    ["Start time must use 24-hour HH:MM format.", "Die Beginnzeit muss im 24-Stunden-Format HH:MM angegeben werden."],
+    ["End time must use 24-hour HH:MM format.", "Die Endzeit muss im 24-Stunden-Format HH:MM angegeben werden."],
+    ["End time must not be earlier than start time.", "Die Endzeit darf nicht vor der Beginnzeit liegen."],
+    ["Break must be a whole number of minutes.", "Die Pause muss in ganzen Minuten angegeben werden."],
+    ["Break must be between 0 and 1440 minutes.", "Die Pause muss zwischen 0 und 1440 Minuten liegen."],
+    ["Break cannot be longer than the time between start and end.", "Die Pause darf nicht länger als die Zeit zwischen Beginn und Ende sein."],
+    ["Hours must be between 0 and 24.", "Die Stunden müssen zwischen 0 und 24 liegen."],
+    ["Hours must be in whole-minute increments.", "Die Stunden müssen minutengenau angegeben werden."],
+    ["Enter a number of hours.", "Bitte eine Stundenzahl eingeben."],
+    ["Enter a duration as H:MM, for example 12:30 or -1:15.", "Dauer als H:MM eingeben, zum Beispiel 12:30 oder -1:15."],
+    ["The minutes part must be between 00 and 59.", "Der Minutenanteil muss zwischen 00 und 59 liegen."],
+    ["Target must be between 0 and 24 hours.", "Das Soll muss zwischen 0 und 24 Stunden liegen."],
+    ["Target must use whole-minute increments.", "Das Soll muss minutengenau angegeben werden."],
+    ["Worked-hours factor must be a number.", "Der Arbeitsfaktor muss eine Zahl sein."],
+    ["Worked-hours factor must be between 0 and 10.", "Der Arbeitsfaktor muss zwischen 0 und 10 liegen."],
+    ["Overtime factor must be a number.", "Der Überstundenfaktor muss eine Zahl sein."],
+    ["Overtime factor must be between 0 and 10.", "Der Überstundenfaktor muss zwischen 0 und 10 liegen."],
+  ],
+};
+
+const $ = (selector) => document.querySelector(selector);
+const elements = {
+  connect: $("#connectButton"),
+  disconnect: $("#disconnectButton"),
+  connectionLabel: $("#connectionLabel"),
+  setupCard: $("#setupCard"),
+  setupText: $("#setupText"),
+  tracker: $("#tracker"),
+  notice: $("#notice"),
+  reload: $("#reloadButton"),
+  export: $("#exportButton"),
+  import: $("#importButton"),
+  importFile: $("#importFile"),
+  saveAs: $("#saveAsButton"),
+  fileName: $("#fileName"),
+  fileDescription: $("#fileDescription"),
+  driveFileSelect: $("#driveFileSelect"),
+  openDriveFile: $("#openDriveFileButton"),
+  periodTitle: $("#periodTitle"),
+  dayList: $("#dayList"),
+  yearCalendar: $("#yearCalendar"),
+  periodSummary: $("#periodSummary"),
+  accountSummary: $("#accountSummary"),
+  accountRows: $("#accountRows"),
+  periodExplanation: $("#periodExplanation"),
+  periodLedger: $("#periodLedger"),
+  logPanel: $("#logPanel"),
+  accountPanel: $("#accountPanel"),
+  settingsPanel: $("#settingsPanel"),
+  selectionCount: $("#selectionCount"),
+  multiSelect: $("#multiSelectButton"),
+  bulkStatus: $("#bulkStatus"),
+  applyStatus: $("#applyStatusButton"),
+  batchEdit: $("#batchEditButton"),
+  clearDays: $("#clearDaysButton"),
+  dayDialog: $("#dayDialog"),
+  dayEditForm: $("#dayEditForm"),
+  dayDialogTitle: $("#dayDialogTitle"),
+  batchDialog: $("#batchDialog"),
+  batchForm: $("#batchForm"),
+  batchCount: $("#batchCount"),
+  balanceDialog: $("#balanceDialog"),
+  balanceForm: $("#balanceForm"),
+  balanceDialogTitle: $("#balanceDialogTitle"),
+  balanceValue: $("#balanceValue"),
+  settingsForm: $("#settingsForm"),
+  weekdayInputs: $("#weekdayInputs"),
+  vacationYear: $("#vacationYear"),
+  vacationUsage: $("#vacationUsage"),
+  careLeaveYear: $("#careLeaveYear"),
+  careLeaveUsage: $("#careLeaveUsage"),
+};
+
+const state = {
+  accessToken: null,
+  tokenClient: null,
+  file: null,
+  driveFiles: [],
+  data: null,
+  busy: false,
+  viewMode: "week",
+  activeTab: "log",
+  currentDate: dateFromKey(localToday()),
+  selectedDates: new Set([localToday()]),
+  selectionAnchor: localToday(),
+  multiSelect: false,
+  editingDate: null,
+  editingBalanceMonth: null,
+};
+
+const WEEKDAYS = {
+  en: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+  de: ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"],
+};
+
+function t(key, values = {}) {
+  const text = (TEXT[state.data?.language || "en"] || TEXT.en)[key] || key;
+  return text.replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match);
+}
+
+function translatedError(error) {
+  if ((state.data?.language || "en") !== "de") return error.message || String(error);
+  const message = error.message || String(error);
+  const match = ERROR_TEXT.de.find(([english]) => message.startsWith(english));
+  return match ? `${match[1]}${message.slice(match[0].length)}` : message;
+}
+
+function applyTranslations() {
+  const language = state.data?.language || "en";
+  document.documentElement.lang = language;
+  for (const element of document.querySelectorAll("[data-i18n]")) {
+    const text = t(element.dataset.i18n);
+    if (element.tagName === "LABEL" && element.firstChild?.nodeType === Node.TEXT_NODE) {
+      element.firstChild.nodeValue = `${text}\n`;
+    } else {
+      element.textContent = text;
+    }
+  }
+}
+
+function setNotice(message, kind = "info") {
+  elements.notice.textContent = message;
+  elements.notice.dataset.kind = kind;
+  elements.notice.hidden = !message;
+}
+
+function setConnected(connected) {
+  elements.setupCard.hidden = connected;
+  elements.tracker.hidden = !connected;
+  elements.connect.hidden = connected;
+  elements.disconnect.hidden = !connected;
+  elements.connectionLabel.textContent = connected ? t("connected") : t("disconnected");
+}
+
+function setBusy(busy) {
+  state.busy = busy;
+  for (const button of document.querySelectorAll("button")) {
+    if (button.dataset.closeDialog !== undefined) continue;
+    button.disabled = busy;
+  }
+  for (const field of document.querySelectorAll("#tracker input, #tracker select")) {
+    field.disabled = busy;
+  }
+}
+
+function apiError(response, body) {
+  if (body?.error?.message) return body.error.message;
+  return `Google Drive request failed (${response.status}).`;
+}
+
+async function driveRequest(url, options = {}) {
+  const response = await fetch(url, {
+    ...options,
+    headers: {
+      Authorization: `Bearer ${state.accessToken}`,
+      ...(options.headers || {}),
     },
-    default_lunch_minutes: 30,
-    standard_day_hours: 8,
-    overtime_factor: 1,
-    negative_overtime_factor: 1,
-    use_negative_overtime_factor: false,
-    overtime_period: "week",
-    language: "en",
-    records: {},
-    month_overrides: {},
-    vacation_entitlements: {},
-    care_leave_entitlements: {},
-  };
-
-  const elements = {
-    connect: document.querySelector("#connectButton"),
-    disconnect: document.querySelector("#disconnectButton"),
-    connectionLabel: document.querySelector("#connectionLabel"),
-    setupCard: document.querySelector("#setupCard"),
-    setupText: document.querySelector("#setupText"),
-    tracker: document.querySelector("#tracker"),
-    notice: document.querySelector("#notice"),
-    form: document.querySelector("#dayForm"),
-    date: document.querySelector("#entryDate"),
-    start: document.querySelector("#startTime"),
-    end: document.querySelector("#endTime"),
-    break: document.querySelector("#breakMinutes"),
-    status: document.querySelector("#dayStatus"),
-    target: document.querySelector("#targetHours"),
-    workedSummary: document.querySelector("#workedSummary"),
-    targetSummary: document.querySelector("#targetSummary"),
-    differenceSummary: document.querySelector("#differenceSummary"),
-    fileName: document.querySelector("#fileName"),
-    fileDescription: document.querySelector("#fileDescription"),
-    recentEntries: document.querySelector("#recentEntries"),
-    reload: document.querySelector("#reloadButton"),
-    export: document.querySelector("#exportButton"),
-    import: document.querySelector("#importButton"),
-    importFile: document.querySelector("#importFile"),
-  };
-
-  const state = {
-    accessToken: null,
-    tokenClient: null,
-    file: null,
-    data: null,
-    busy: false,
-  };
-
-  function setNotice(message, kind = "info") {
-    elements.notice.textContent = message;
-    elements.notice.dataset.kind = kind;
-    elements.notice.hidden = !message;
+  });
+  if (response.status === 401) {
+    state.accessToken = null;
+    setConnected(false);
+    throw new Error("Google sign-in expired. Connect to Google Drive again.");
   }
-
-  function normalizeData(value) {
-    if (!value || typeof value !== "object" || Array.isArray(value) || ![1, 2].includes(value.version)) {
-      throw new Error("This is not a supported TimeTool JSON file (versions 1 and 2 are supported).");
+  if (!response.ok) {
+    const text = await response.text();
+    let body;
+    try {
+      body = text ? JSON.parse(text) : null;
+    } catch {
+      body = null;
     }
-
-    const data = {
-      ...DEFAULT_DATA,
-      ...value,
-      version: 2,
-    };
-
-    const weeklyHours = value.weekly_hours === undefined ? DEFAULT_DATA.weekly_hours : value.weekly_hours;
-    if (!weeklyHours || typeof weeklyHours !== "object" || Array.isArray(weeklyHours)) {
-      throw new Error("The data file contains an invalid weekly schedule.");
-    }
-    data.weekly_hours = { ...DEFAULT_DATA.weekly_hours, ...weeklyHours };
-
-    for (const key of ["records", "month_overrides", "vacation_entitlements", "care_leave_entitlements"]) {
-      const section = value[key] === undefined ? DEFAULT_DATA[key] : value[key];
-      if (!section || typeof section !== "object" || Array.isArray(section)) {
-        throw new Error(`The data file contains invalid ${key}.`);
-      }
-      data[key] = section;
-    }
-    return data;
+    throw new Error(apiError(response, body));
   }
+  return response;
+}
 
-  function setBusy(busy) {
-    state.busy = busy;
-    for (const button of [elements.connect, elements.disconnect, elements.reload, elements.export, elements.import]) {
-      button.disabled = busy;
-    }
-    elements.form.querySelector('button[type="submit"]').disabled = busy;
-  }
+async function listDataFiles() {
+  const query = encodeURIComponent("mimeType='application/json' and trashed=false");
+  const fields = encodeURIComponent("files(id,name,mimeType,modifiedTime,version)");
+  const response = await driveRequest(
+    `${DRIVE_API}/files?q=${query}&fields=${fields}&orderBy=modifiedTime%20desc&pageSize=100`,
+  );
+  const result = await response.json();
+  state.driveFiles = result.files || [];
+  return state.driveFiles;
+}
 
-  function setConnected(connected) {
-    elements.setupCard.hidden = connected;
-    elements.tracker.hidden = !connected;
-    elements.connect.hidden = connected;
-    elements.disconnect.hidden = !connected;
-    elements.connectionLabel.textContent = connected ? "Connected to Google Drive" : "Not connected";
-  }
+async function findDataFile() {
+  const files = await listDataFiles();
+  return files.find((file) => file.name === DEFAULT_FILE_NAME) || files[0] || null;
+}
 
-  async function driveRequest(url, options = {}) {
-    const response = await fetch(url, {
-      ...options,
-      headers: {
-        Authorization: `Bearer ${state.accessToken}`,
-        ...(options.headers || {}),
-      },
-    });
+async function readDataFile(file) {
+  const response = await driveRequest(`${DRIVE_API}/files/${encodeURIComponent(file.id)}?alt=media`);
+  const parsed = await response.json();
+  state.data = normalizeData(parsed);
+  state.file = file;
+  renderAll();
+}
 
-    if (response.status === 401) {
-      state.accessToken = null;
-      setConnected(false);
-      throw new Error("Google sign-in expired. Connect to Google Drive again.");
-    }
-    if (!response.ok) {
-      const body = await response.json().catch(() => ({}));
-      throw new Error(body.error?.message || `Google Drive request failed (${response.status}).`);
-    }
-    return response;
-  }
+async function refreshFileVersion() {
+  const fields = encodeURIComponent("id,name,mimeType,modifiedTime,version");
+  const response = await driveRequest(
+    `${DRIVE_API}/files/${encodeURIComponent(state.file.id)}?fields=${fields}`,
+  );
+  state.file = await response.json();
+}
 
-  async function findDataFile() {
-    const query = encodeURIComponent(`name='${FILE_NAME}' and mimeType='application/json' and trashed=false`);
-    const fields = encodeURIComponent("files(id,name,mimeType,modifiedTime,version)");
-    const response = await driveRequest(`${DRIVE_API}/files?q=${query}&fields=${fields}&orderBy=modifiedTime%20desc&pageSize=20`);
-    const result = await response.json();
-    return result.files?.[0] || null;
-  }
-
-  async function readDataFile(file) {
-    const response = await driveRequest(`${DRIVE_API}/files/${encodeURIComponent(file.id)}?alt=media`);
-    const parsed = await response.json();
-    state.data = normalizeData(parsed);
-    state.file = file;
-    render();
-  }
-
-  async function createDataFile(data = structuredClone(DEFAULT_DATA)) {
-    const createResponse = await driveRequest(`${DRIVE_API}/files?fields=id,name,mimeType,modifiedTime,version`, {
+async function uploadNewDataFile(name, data) {
+  const createResponse = await driveRequest(
+    `${DRIVE_API}/files?fields=id,name,mimeType,modifiedTime,version`,
+    {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: FILE_NAME, mimeType: "application/json" }),
-    });
-    const file = await createResponse.json();
-    state.file = file;
-    state.data = normalizeData(data);
-
+      body: JSON.stringify({ name, mimeType: "application/json" }),
+    },
+  );
+  const file = await createResponse.json();
+  const previousFile = state.file;
+  const previousData = state.data;
+  state.file = file;
+  state.data = normalizeData(data);
+  try {
     await driveRequest(`${UPLOAD_API}/files/${encodeURIComponent(file.id)}?uploadType=media`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(state.data, null, 2),
     });
     await refreshFileVersion();
-    render();
+    await listDataFiles();
+  } catch (error) {
+    state.file = previousFile;
+    state.data = previousData;
+    throw error;
   }
+}
 
-  async function refreshFileVersion() {
-    const fields = encodeURIComponent("id,name,mimeType,modifiedTime,version");
-    const response = await driveRequest(`${DRIVE_API}/files/${encodeURIComponent(state.file.id)}?fields=${fields}`);
-    state.file = await response.json();
+async function loadOrCreateData() {
+  const file = await findDataFile();
+  if (file) {
+    await readDataFile(file);
+    setNotice(t("opened", { name: file.name }));
+  } else {
+    await uploadNewDataFile(DEFAULT_FILE_NAME, DEFAULT_DATA);
+    renderAll();
+    setNotice(t("created", { name: DEFAULT_FILE_NAME }));
   }
+  setConnected(true);
+  renderAll();
+}
 
-  async function loadOrCreateData() {
-    const file = await findDataFile();
-    if (file) {
-      await readDataFile(file);
-      setNotice(`Opened “${file.name}” from Google Drive.`);
-    } else {
-      await createDataFile();
-      setNotice(`Created “${FILE_NAME}” in the root of your Google Drive.`);
-    }
-    setConnected(true);
-    render();
+async function persistData() {
+  if (!state.file || !state.data) throw new Error("Connect to Google Drive before saving.");
+  const fields = encodeURIComponent("id,name,version,modifiedTime");
+  const latestResponse = await driveRequest(
+    `${DRIVE_API}/files/${encodeURIComponent(state.file.id)}?fields=${fields}`,
+  );
+  const latest = await latestResponse.json();
+  if (String(latest.version) !== String(state.file.version)) throw new Error(t("unsaved"));
+  await driveRequest(`${UPLOAD_API}/files/${encodeURIComponent(state.file.id)}?uploadType=media`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(state.data, null, 2),
+  });
+  await refreshFileVersion();
+}
+
+async function mutateData(mutator) {
+  if (!state.data) throw new Error("Connect to Google Drive before saving.");
+  const previous = structuredClone(state.data);
+  const next = structuredClone(state.data);
+  mutator(next);
+  state.data = normalizeData(next);
+  try {
+    await persistData();
+  } catch (error) {
+    state.data = previous;
+    renderAll();
+    throw error;
   }
+  renderAll();
+}
 
-  async function persistData() {
-    if (!state.file || !state.data) {
-      throw new Error("Connect to Google Drive before saving.");
-    }
+async function runAction(operation, successMessage = "") {
+  if (state.busy) return;
+  setBusy(true);
+  try {
+    await operation();
+    if (successMessage) setNotice(successMessage);
+  } catch (error) {
+    setNotice(translatedError(error), "error");
+  } finally {
+    setBusy(false);
+    renderAll();
+  }
+}
 
-    const fields = encodeURIComponent("id,name,version,modifiedTime");
-    const latestResponse = await driveRequest(`${DRIVE_API}/files/${encodeURIComponent(state.file.id)}?fields=${fields}`);
-    const latest = await latestResponse.json();
-    if (String(latest.version) !== String(state.file.version)) {
-      throw new Error("This file changed on another device. Reload from Drive before saving to avoid overwriting newer data.");
-    }
+function formatMonthKey(key) {
+  return formatMonth(dateFromKey(`${key}-01`), state.data?.language || "en");
+}
 
-    await driveRequest(`${UPLOAD_API}/files/${encodeURIComponent(state.file.id)}?uploadType=media`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(state.data, null, 2),
+function statusName(status) {
+  const map = {
+    vacation: "vacation",
+    care_leave: "careLeave",
+    sick: "sick",
+    excluded: "excluded",
+  };
+  return status ? t(map[status] || "normalWorkday") : t("normalWorkday");
+}
+
+function dayType(date, record, summary, holidayMap) {
+  if (record?.day_status) return statusName(record.day_status);
+  if ((record?.start && !record?.end) || (!record?.start && record?.end)) return t("incomplete");
+  if (isMissedDate(date, record, summary, holidayMap)) return t("missed");
+  if (holidayMap[dateKey(date)]) return holidayMap[dateKey(date)];
+  if (date.getDay() === 0 || date.getDay() === 6) return t("weekend");
+  return t("workday");
+}
+
+function isMissedDate(date, record, summary, holidayMap) {
+  const status = record?.day_status;
+  const incomplete = Boolean(record?.start) !== Boolean(record?.end);
+  return dateKey(date) < localToday()
+    && date.getDay() !== 0
+    && date.getDay() !== 6
+    && !holidayMap[dateKey(date)]
+    && !["excluded", "vacation", "care_leave", "sick"].includes(status)
+    && summary.target_minutes > 0
+    && summary.worked_minutes === 0
+    && !incomplete;
+}
+
+function calendarStatus(date, record, summary, holidayMap) {
+  if (record?.day_status) return record.day_status;
+  if (isMissedDate(date, record, summary, holidayMap)) return "missed";
+  const hasWorkEntry = Boolean(record?.start || record?.end);
+  if (holidayMap[dateKey(date)] && !hasWorkEntry) return "holiday";
+  if (record && Object.values(record).some((value) => value !== null && value !== "")) return "entry";
+  if (holidayMap[dateKey(date)]) return "holiday";
+  if (date.getDay() === 0 || date.getDay() === 6) return "weekend";
+  return "normal";
+}
+
+function sumSummaries(summaries, dates) {
+  const totals = {
+    worked_minutes: 0,
+    weighted_work_minutes: 0,
+    target_minutes: 0,
+    difference_minutes: 0,
+    overtime_minutes: 0,
+    credited_overtime_minutes: 0,
+  };
+  for (const date of dates) {
+    const day = summaries[dateKey(date)];
+    if (!day) continue;
+    for (const key of Object.keys(totals)) totals[key] += day[key] || 0;
+  }
+  return totals;
+}
+
+function createSummaryCard(label, value, note = "") {
+  const card = document.createElement("div");
+  card.className = "summary-card";
+  const labelNode = document.createElement("span");
+  labelNode.textContent = label;
+  const valueNode = document.createElement("strong");
+  valueNode.textContent = value;
+  card.append(labelNode, valueNode);
+  if (note) {
+    const noteNode = document.createElement("small");
+    noteNode.textContent = note;
+    card.append(noteNode);
+  }
+  return card;
+}
+
+function getVisibleDates() {
+  const date = state.currentDate;
+  if (state.viewMode === "week") {
+    const first = mondayOf(date);
+    return Array.from({ length: 7 }, (_, index) => addDays(first, index));
+  }
+  if (state.viewMode === "month") {
+    const first = monthStart(date);
+    return Array.from({ length: monthEnd(date).getDate() }, (_, index) => addDays(first, index));
+  }
+  const first = new Date(date.getFullYear(), 0, 1, 12);
+  return Array.from({ length: 365 + (new Date(date.getFullYear(), 1, 29).getMonth() === 1 ? 1 : 0) }, (_, index) => addDays(first, index));
+}
+
+function renderNavigation() {
+  const date = state.currentDate;
+  if (state.viewMode === "week") {
+    const first = mondayOf(date);
+    elements.periodTitle.textContent = t("weekTitle", {
+      start: formatDate(first, state.data.language),
+      end: formatDate(addDays(first, 6), state.data.language),
     });
-    await refreshFileVersion();
+  } else if (state.viewMode === "month") {
+    elements.periodTitle.textContent = formatMonth(date, state.data.language);
+  } else {
+    elements.periodTitle.textContent = t("yearTitle", { year: date.getFullYear() });
   }
-
-  function parseClock(value) {
-    const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value);
-    return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+  for (const button of document.querySelectorAll("[data-view]")) {
+    button.classList.toggle("is-active", button.dataset.view === state.viewMode);
+    button.setAttribute("aria-pressed", String(button.dataset.view === state.viewMode));
   }
+  elements.selectionCount.textContent = t("selected", { count: getSelection().length });
+  elements.multiSelect.classList.toggle("is-selected", state.multiSelect);
+  elements.multiSelect.setAttribute("aria-pressed", String(state.multiSelect));
+}
 
-  function formatDuration(minutes) {
-    const sign = minutes < 0 ? "-" : "";
-    const absolute = Math.abs(minutes);
-    return `${sign}${Math.floor(absolute / 60)}:${String(absolute % 60).padStart(2, "0")}`;
+function getSelection() {
+  return [...state.selectedDates].sort();
+}
+
+function renderPeriodSummary(periodData) {
+  const dates = state.viewMode === "year"
+    ? getVisibleDates()
+    : getVisibleDates();
+  const summaries = state.viewMode === "year"
+    ? dailySummariesForRange(
+      state.data,
+      new Date(state.currentDate.getFullYear(), 0, 1, 12),
+      new Date(state.currentDate.getFullYear(), 11, 31, 12),
+    )
+    : periodData.dailySummaries;
+  const totals = sumSummaries(summaries, dates);
+  elements.periodSummary.replaceChildren(
+    createSummaryCard(t("worked"), formatDuration(totals.worked_minutes)),
+    createSummaryCard(t("weighted"), formatDuration(totals.weighted_work_minutes)),
+    createSummaryCard(t("target"), formatDuration(totals.target_minutes)),
+    createSummaryCard(t("difference"), formatDuration(totals.difference_minutes, true)),
+    createSummaryCard(t("credited"), formatDuration(totals.credited_overtime_minutes)),
+  );
+}
+
+function dayMetric(label, value, className = "") {
+  const metric = document.createElement("div");
+  metric.className = `day-value ${className}`.trim();
+  const labelNode = document.createElement("span");
+  labelNode.textContent = label;
+  const valueNode = document.createElement("strong");
+  valueNode.textContent = value;
+  metric.append(labelNode, valueNode);
+  return metric;
+}
+
+function createDayRow(date, summary) {
+  const key = dateKey(date);
+  const record = state.data.records[key] || {};
+  const holidayMap = austrianHolidays(date.getFullYear(), state.data.language);
+  const status = calendarStatus(date, record, summary, holidayMap);
+  const row = document.createElement("article");
+  row.className = `day-row status-${status}`;
+  row.dataset.day = key;
+
+  const checkbox = document.createElement("input");
+  checkbox.type = "checkbox";
+  checkbox.className = "select-day";
+  checkbox.checked = state.selectedDates.has(key);
+  checkbox.setAttribute("aria-label", `${t("selectMultiple")} ${formatDate(date, state.data.language)}`);
+  checkbox.addEventListener("change", () => toggleDateSelection(key, checkbox.checked));
+
+  const dateButton = document.createElement("button");
+  dateButton.type = "button";
+  dateButton.className = "date-button";
+  const dateStrong = document.createElement("strong");
+  dateStrong.textContent = formatDate(date, state.data.language);
+  const weekday = document.createElement("span");
+  weekday.textContent = new Intl.DateTimeFormat(state.data.language === "de" ? "de-AT" : "en-GB", { weekday: "long" }).format(date);
+  dateButton.append(dateStrong, weekday);
+  dateButton.addEventListener("click", (event) => selectDate(key, event));
+
+  const label = document.createElement("span");
+  label.className = "day-label";
+  label.textContent = dayType(date, record, summary, holidayMap);
+  label.title = label.textContent;
+
+  const metrics = [
+    dayMetric(t("worked"), formatDuration(summary.worked_minutes), "metric-worked"),
+    dayMetric(t("target"), formatDuration(summary.target_minutes), "metric-target"),
+    dayMetric(t("weighted"), formatDuration(summary.weighted_work_minutes), "metric-weighted"),
+    dayMetric(t("difference"), formatDuration(summary.difference_minutes, true), `metric-difference ${summary.difference_minutes < 0 ? "negative" : "positive"}`),
+    dayMetric(t("overtime"), formatDuration(summary.overtime_minutes), "metric-overtime"),
+    dayMetric(t("credited"), formatDuration(summary.credited_overtime_minutes), "metric-credited"),
+  ];
+
+  const edit = document.createElement("button");
+  edit.type = "button";
+  edit.className = "button button-light day-edit";
+  edit.textContent = t("edit");
+  edit.addEventListener("click", () => openDayDialog(key));
+  const metricGrid = document.createElement("div");
+  metricGrid.className = "day-metrics";
+  metricGrid.append(...metrics);
+  row.append(checkbox, dateButton, label, metricGrid, edit);
+  return row;
+}
+
+function renderDayList(periodData) {
+  elements.dayList.replaceChildren();
+  const dates = state.viewMode === "year"
+    ? []
+    : getVisibleDates();
+  for (const date of dates) {
+    const key = dateKey(date);
+    const summary = periodData.dailySummaries[key]
+      || dailySummariesForRange(state.data, date, date)[key];
+    elements.dayList.append(createDayRow(date, summary));
   }
-
-  function localDateString(day = new Date()) {
-    const year = day.getFullYear();
-    const month = String(day.getMonth() + 1).padStart(2, "0");
-    const date = String(day.getDate()).padStart(2, "0");
-    return `${year}-${month}-${date}`;
+  elements.dayList.hidden = state.viewMode === "year";
+  if (state.viewMode !== "year" && dates.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "card panel-card";
+    empty.textContent = t("noEntries");
+    elements.dayList.append(empty);
   }
+}
 
-  function dayValues(dayKey) {
-    const record = state.data?.records?.[dayKey] || {};
-    const status = record.day_status || "";
-    const standardDayMinutes = Math.round(Number(state.data?.standard_day_hours ?? 8) * 60);
-    let target = 0;
-    let worked = 0;
-
-    if (status === "excluded") {
-      return { target: 0, worked: 0 };
+function selectDate(key, event = {}) {
+  if (event.shiftKey && state.selectionAnchor) {
+    const anchor = dateFromKey(state.selectionAnchor);
+    const selected = dateFromKey(key);
+    const start = anchor < selected ? anchor : selected;
+    const end = anchor > selected ? anchor : selected;
+    state.selectedDates.clear();
+    for (let day = start; day <= end; day = addDays(day, 1)) {
+      state.selectedDates.add(dateKey(day));
     }
-    if (["vacation", "care_leave", "sick"].includes(status)) {
-      return { target: standardDayMinutes, worked: standardDayMinutes };
-    }
-
-    if (Number.isInteger(record.target_minutes_override)) {
-      target = record.target_minutes_override;
-    } else {
-      const weekday = new Date(`${dayKey}T12:00:00`).getDay();
-      const mondayFirst = (weekday + 6) % 7;
-      target = Math.round(Number(state.data?.weekly_hours?.[String(mondayFirst)] || 0) * 60);
-    }
-
-    if (record.start && record.end) {
-      const start = parseClock(record.start);
-      const end = parseClock(record.end);
-      const lunch = Number(record.lunch_minutes ?? state.data?.default_lunch_minutes ?? 0);
-      if (start !== null && end !== null && end >= start && lunch <= end - start) {
-        worked = end - start - lunch;
-      }
-    }
-    return { target, worked };
+  } else if (state.multiSelect || event.ctrlKey || event.metaKey) {
+    if (state.selectedDates.has(key)) state.selectedDates.delete(key);
+    else state.selectedDates.add(key);
+    state.selectionAnchor = key;
+  } else {
+    state.selectedDates = new Set([key]);
+    state.selectionAnchor = key;
   }
+  state.currentDate = dateFromKey(key);
+  renderAll();
+}
 
-  function updateSummary() {
-    const dayKey = elements.date.value;
-    if (!dayKey || !state.data) {
-      return;
+function toggleDateSelection(key, checked) {
+  state.multiSelect = true;
+  if (checked) state.selectedDates.add(key);
+  else state.selectedDates.delete(key);
+  state.selectionAnchor = key;
+  state.currentDate = dateFromKey(key);
+  renderAll();
+}
+
+function renderYearCalendar() {
+  elements.yearCalendar.replaceChildren();
+  const year = state.currentDate.getFullYear();
+  const first = new Date(year, 0, 1, 12);
+  const last = new Date(year, 11, 31, 12);
+  const summaries = dailySummariesForRange(state.data, first, last);
+  for (let month = 0; month < 12; month += 1) {
+    const monthDate = new Date(year, month, 1, 12);
+    const card = document.createElement("section");
+    card.className = "year-month card";
+    const heading = document.createElement("h3");
+    heading.textContent = formatMonth(monthDate, state.data.language).replace(/\s+\d{4}$/, "");
+    card.append(heading);
+    const grid = document.createElement("div");
+    grid.className = "month-grid";
+    const weekdayNames = state.data.language === "de"
+      ? ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
+      : ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
+    for (const name of weekdayNames) {
+      const label = document.createElement("span");
+      label.className = "month-weekday";
+      label.textContent = name;
+      grid.append(label);
     }
-
-    const record = { ...(state.data.records[dayKey] || {}) };
-    record.day_status = elements.status.value || null;
-    if (elements.start.value) record.start = elements.start.value;
-    if (elements.end.value) record.end = elements.end.value;
-    if (elements.break.value !== "") record.lunch_minutes = Number(elements.break.value);
-    if (elements.target.value !== "") record.target_minutes_override = Math.round(Number(elements.target.value) * 60);
-
-    const previous = state.data.records[dayKey];
-    state.data.records[dayKey] = record;
-    const values = dayValues(dayKey);
-    elements.workedSummary.textContent = formatDuration(values.worked);
-    elements.targetSummary.textContent = formatDuration(values.target);
-    elements.differenceSummary.textContent = formatDuration(values.worked - values.target);
-    if (previous) state.data.records[dayKey] = previous;
-    else delete state.data.records[dayKey];
-  }
-
-  function loadDayForm() {
-    const dayKey = elements.date.value;
-    const record = state.data?.records?.[dayKey] || {};
-    elements.start.value = record.start || "";
-    elements.end.value = record.end || "";
-    elements.break.value = record.lunch_minutes ?? "";
-    elements.status.value = record.day_status || "";
-    elements.target.value = record.target_minutes_override == null
-      ? ""
-      : (record.target_minutes_override / 60).toFixed(4).replace(/\.?0+$/, "");
-    updateSummary();
-  }
-
-  function renderRecentEntries() {
-    const entries = Object.entries(state.data.records)
-      .filter(([, record]) => record && Object.keys(record).length > 0)
-      .sort(([a], [b]) => b.localeCompare(a))
-      .slice(0, 8);
-
-    elements.recentEntries.replaceChildren();
-    if (entries.length === 0) {
-      const empty = document.createElement("p");
-      empty.className = "empty-list";
-      empty.textContent = "Your saved days will appear here.";
-      elements.recentEntries.append(empty);
-      return;
+    const monthFirst = monthStart(monthDate);
+    const offset = (monthFirst.getDay() + 6) % 7;
+    for (let blank = 0; blank < offset; blank += 1) {
+      const spacer = document.createElement("button");
+      spacer.type = "button";
+      spacer.className = "calendar-day";
+      spacer.disabled = true;
+      spacer.setAttribute("aria-hidden", "true");
+      grid.append(spacer);
     }
-
-    for (const [dayKey, record] of entries) {
-      const row = document.createElement("button");
-      row.className = "recent-row";
-      row.type = "button";
-      row.addEventListener("click", () => {
-        elements.date.value = dayKey;
-        loadDayForm();
+    const holidayMap = austrianHolidays(year, state.data.language);
+    const days = monthEnd(monthDate).getDate();
+    for (let dayNumber = 1; dayNumber <= days; dayNumber += 1) {
+      const date = new Date(year, month, dayNumber, 12);
+      const key = dateKey(date);
+      const record = state.data.records[key] || {};
+      const summary = summaries[key];
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "calendar-day";
+      button.textContent = String(dayNumber);
+      button.dataset.status = calendarStatus(date, record, summary, holidayMap);
+      button.classList.toggle("is-selected", state.selectedDates.has(key) && key !== dateKey(state.currentDate));
+      button.classList.toggle("is-focused", key === dateKey(state.currentDate));
+      button.title = `${formatDate(date, state.data.language)} — ${dayType(date, record, summary, holidayMap)}`;
+      button.addEventListener("click", (event) => selectDate(key, event));
+      button.addEventListener("dblclick", () => {
+        state.currentDate = date;
+        state.selectedDates = new Set([key]);
+        state.viewMode = "month";
+        openDayDialog(key);
+        renderAll();
       });
-
-      const day = document.createElement("span");
-      day.className = "recent-date";
-      day.textContent = dayKey;
-
-      const detail = document.createElement("span");
-      detail.className = "recent-detail";
-      detail.textContent = record.day_status
-        ? record.day_status.replaceAll("_", " ")
-        : (record.start && record.end ? `${record.start}–${record.end}` : "Entry");
-      row.append(day, detail);
-      elements.recentEntries.append(row);
+      grid.append(button);
     }
+    card.append(grid);
+    elements.yearCalendar.append(card);
+  }
+  elements.yearCalendar.hidden = state.viewMode !== "year";
+}
+
+function renderLog() {
+  if (!state.data) return;
+  const periodData = periodSummariesForMonth(
+    state.data,
+    state.currentDate.getFullYear(),
+    state.currentDate.getMonth() + 1,
+  );
+  renderNavigation();
+  renderPeriodSummary(periodData);
+  renderDayList(periodData);
+  renderYearCalendar();
+}
+
+function currentPeriod(periodData) {
+  if (state.data.overtime_period === "month") {
+    const key = dateKey(monthStart(state.currentDate));
+    return periodData.periods[key] || null;
+  }
+  const first = mondayOf(state.currentDate);
+  return periodData.periods[dateKey(first)] || null;
+}
+
+function renderAccount() {
+  if (!state.data) return;
+  const periodData = periodSummariesForMonth(
+    state.data,
+    state.currentDate.getFullYear(),
+    state.currentDate.getMonth() + 1,
+  );
+  const period = currentPeriod(periodData);
+  const currentMonthKey = dateKey(monthStart(state.currentDate)).slice(0, 7);
+  const currentBalance = periodData.final[currentMonthKey] || 0;
+  const pending = period?.summary.net_difference_minutes || 0;
+  elements.accountSummary.replaceChildren(
+    createSummaryCard(t("accountBalance"), formatDuration(currentBalance, true), formatMonth(state.currentDate, state.data.language)),
+    createSummaryCard(t("pending"), formatDuration(pending, true), t(state.data.overtime_period === "month" ? "periodMonth" : "periodWeek")),
+    createSummaryCard(t("credited"), formatDuration(period?.summary.credited_overtime_minutes || 0)),
+    createSummaryCard(t("change"), formatDuration(period?.summary.account_adjustment_minutes || 0, true)),
+  );
+
+  elements.accountRows.replaceChildren();
+  for (const [monthKey, balance] of Object.entries(periodData.final)) {
+    const row = document.createElement("tr");
+    const change = periodData.monthAdjustments[monthKey] || 0;
+    const calculated = periodData.calculated[monthKey] || 0;
+    const override = state.data.month_overrides[monthKey];
+    const cells = [
+      formatMonthKey(monthKey),
+      formatDuration(change, true),
+      formatDuration(calculated, true),
+      formatDuration(balance, true),
+    ];
+    for (const value of cells) {
+      const cell = document.createElement("td");
+      cell.textContent = value;
+      row.append(cell);
+    }
+    const actions = document.createElement("td");
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.className = "button button-light";
+    edit.textContent = t("edit");
+    edit.addEventListener("click", () => openBalanceDialog(monthKey, calculated, balance));
+    actions.append(edit);
+    if (override) {
+      const reset = document.createElement("button");
+      reset.type = "button";
+      reset.className = "button button-danger";
+      reset.textContent = t("reset");
+      reset.addEventListener("click", () => resetMonthBalance(monthKey));
+      actions.append(reset);
+      const note = document.createElement("small");
+      note.className = "muted";
+      note.textContent = ` ${t("calculatedAtEdit", { value: formatDuration(override.calculated_minutes, true) })}`;
+      actions.append(note);
+    }
+    row.append(actions);
+    elements.accountRows.append(row);
   }
 
-  function render() {
-    if (!state.data) return;
-    elements.fileName.textContent = state.file?.name || FILE_NAME;
-    elements.fileDescription.textContent = "Stored in the root of your Google Drive.";
-    if (!elements.date.value) {
-      elements.date.value = localDateString();
-    }
-    loadDayForm();
-    renderRecentEntries();
+  elements.periodExplanation.textContent = t("accountPeriodText", {
+    period: t(state.data.overtime_period === "month" ? "periodMonth" : "periodWeek"),
+  });
+  elements.periodLedger.replaceChildren();
+  if (!period) return;
+  const dates = [];
+  for (let day = period.start; day <= period.end; day = addDays(day, 1)) dates.push(day);
+  const heading = document.createElement("div");
+  heading.className = "ledger-row";
+  for (const text of [t("date"), t("target"), t("weighted"), t("difference"), t("credited")]) {
+    const cell = document.createElement("span");
+    cell.textContent = text;
+    heading.append(cell);
   }
-
-  function validateForm() {
-    const start = elements.start.value;
-    const end = elements.end.value;
-    const breakText = elements.break.value;
-    const targetText = elements.target.value;
-
-    if (start && parseClock(start) === null) throw new Error("Start time must use 24-hour HH:MM format.");
-    if (end && parseClock(end) === null) throw new Error("End time must use 24-hour HH:MM format.");
-    if (start && end && parseClock(end) < parseClock(start)) {
-      throw new Error("End time must not be earlier than start time.");
+  elements.periodLedger.append(heading);
+  for (const day of dates) {
+    const summary = period.summary.days[dateKey(day)];
+    if (!summary) continue;
+    const row = document.createElement("div");
+    row.className = "ledger-row";
+    for (const text of [
+      formatDate(day, state.data.language),
+      formatDuration(summary.target_minutes),
+      formatDuration(summary.weighted_work_minutes),
+      formatDuration(summary.difference_minutes, true),
+      formatDuration(summary.credited_overtime_minutes),
+    ]) {
+      const cell = document.createElement("strong");
+      cell.textContent = text;
+      row.append(cell);
     }
-    if (breakText !== "" && (!Number.isInteger(Number(breakText)) || Number(breakText) < 0 || Number(breakText) > 1440)) {
-      throw new Error("Break must be a whole number of minutes between 0 and 1440.");
-    }
-    if (start && end && breakText !== "" && Number(breakText) > parseClock(end) - parseClock(start)) {
-      throw new Error("Break cannot be longer than the time between start and end.");
-    }
-    if (targetText !== "") {
-      const targetMinutes = Number(targetText) * 60;
-      if (!Number.isFinite(targetMinutes) || targetMinutes < 0 || targetMinutes > 1440) {
-        throw new Error("Target must be between 0 and 24 hours.");
-      }
-      if (Math.abs(targetMinutes - Math.round(targetMinutes)) > 0.005) {
-        throw new Error("Target must use whole-minute increments.");
-      }
-    }
+    elements.periodLedger.append(row);
   }
+}
 
-  function saveDay() {
-    validateForm();
-    const dayKey = elements.date.value;
-    if (!dayKey) throw new Error("Choose a date.");
-
-    const record = {};
-    if (elements.start.value) record.start = elements.start.value;
-    if (elements.end.value) record.end = elements.end.value;
-    if (elements.break.value !== "") record.lunch_minutes = Number(elements.break.value);
-    if (elements.status.value) record.day_status = elements.status.value;
-    if (elements.target.value !== "") record.target_minutes_override = Math.round(Number(elements.target.value) * 60);
-
-    if (Object.keys(record).length) state.data.records[dayKey] = record;
-    else delete state.data.records[dayKey];
+function renderSettings() {
+  if (!state.data) return;
+  const language = state.data.language;
+  const weekdayInputs = [];
+  for (let weekday = 0; weekday < 7; weekday += 1) {
+    const label = document.createElement("label");
+    label.textContent = WEEKDAYS[language][weekday];
+    const input = document.createElement("input");
+    input.type = "number";
+    input.min = "0";
+    input.max = "24";
+    input.step = "any";
+    input.dataset.weekday = String(weekday);
+    input.value = String(state.data.weekly_hours[String(weekday)] ?? 0);
+    label.append(input);
+    weekdayInputs.push(label);
   }
+  elements.weekdayInputs.replaceChildren(...weekdayInputs);
+  $("#defaultLunch").value = String(state.data.default_lunch_minutes);
+  $("#standardDay").value = String(state.data.standard_day_hours);
+  $("#overtimeFactor").value = String(state.data.overtime_factor);
+  $("#overtimePeriod").value = state.data.overtime_period;
+  $("#useNegativeFactor").checked = state.data.use_negative_overtime_factor;
+  $("#negativeFactor").value = String(state.data.negative_overtime_factor);
+  $("#language").value = state.data.language;
+  $("#negativeFactor").disabled = !state.data.use_negative_overtime_factor;
 
-  function onToken(response) {
-    if (response.error) {
-      setNotice(`Google sign-in failed: ${response.error}`, "error");
-      return;
-    }
-    state.accessToken = response.access_token;
-    setBusy(true);
-    loadOrCreateData()
-      .catch((error) => setNotice(error.message, "error"))
-      .finally(() => setBusy(false));
-  }
+  const year = state.currentDate.getFullYear();
+  const vacation = state.data.vacation_entitlements[String(year)] || { annual_days: 0, carryover_days: 0 };
+  const care = state.data.care_leave_entitlements[String(year)] || { annual_days: 0 };
+  const vacationUsed = countDaysWithStatus(year, "vacation");
+  const careUsed = countDaysWithStatus(year, "care_leave");
+  elements.vacationYear.textContent = String(year);
+  elements.careLeaveYear.textContent = String(year);
+  $("#vacationAnnual").value = String(vacation.annual_days);
+  $("#vacationCarryover").value = String(vacation.carryover_days);
+  $("#careLeaveAnnual").value = String(care.annual_days);
+  elements.vacationUsage.textContent = t("vacationUsed", {
+    used: vacationUsed,
+    remaining: Math.max(0, vacation.annual_days + vacation.carryover_days - vacationUsed),
+  });
+  elements.careLeaveUsage.textContent = t("careUsed", {
+    used: careUsed,
+    remaining: Math.max(0, care.annual_days - careUsed),
+  });
+}
 
-  function connect() {
-    const clientId = window.TIMETOOL_CONFIG?.googleClientId?.trim();
-    if (!clientId) {
-      setNotice("Google Drive is not configured yet. Add your Google OAuth client ID to web/config.js, then publish the site again.", "warning");
-      return;
-    }
-    if (!window.google?.accounts?.oauth2) {
-      setNotice("Google sign-in is still loading. Please try again in a moment.", "warning");
-      return;
-    }
-    state.tokenClient = window.google.accounts.oauth2.initTokenClient({
-      client_id: clientId,
-      scope: DRIVE_SCOPE,
-      callback: onToken,
-      error_callback: (error) => setNotice(error.message || "Google sign-in could not be completed.", "error"),
-    });
-    state.tokenClient.requestAccessToken();
-  }
+function countDaysWithStatus(year, status) {
+  return Object.entries(state.data.records).reduce((count, [key, record]) => (
+    dateFromKey(key).getFullYear() === year && record.day_status === status ? count + 1 : count
+  ), 0);
+}
 
-  elements.connect.addEventListener("click", connect);
-  elements.disconnect.addEventListener("click", () => {
-    if (state.accessToken && window.google?.accounts?.oauth2) {
-      window.google.accounts.oauth2.revoke(state.accessToken);
-    }
-    state.accessToken = null;
-    state.file = null;
-    state.data = null;
+function renderAll() {
+  applyTranslations();
+  if (!state.data) {
     setConnected(false);
-    setNotice("Disconnected. Your file remains in Google Drive.");
-  });
-
-  elements.form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    if (state.busy) return;
-    setBusy(true);
-    try {
-      saveDay();
-      await persistData();
-      render();
-      setNotice("Saved to Google Drive.");
-    } catch (error) {
-      setNotice(error.message, "error");
-    } finally {
-      setBusy(false);
+    if (!window.TIMETOOL_CONFIG?.googleClientId?.trim()) {
+      elements.setupText.textContent = t("missingConfig");
+    } else {
+      elements.setupText.textContent = t("configured");
     }
-  });
-
-  elements.date.addEventListener("change", loadDayForm);
-  for (const input of [elements.start, elements.end, elements.break, elements.status, elements.target]) {
-    input.addEventListener("input", updateSummary);
-    input.addEventListener("change", updateSummary);
+    return;
   }
+  setConnected(true);
+  elements.fileName.textContent = state.file?.name || DEFAULT_FILE_NAME;
+  elements.fileDescription.textContent = state.file?.modifiedTime
+    ? new Intl.DateTimeFormat(state.data.language === "de" ? "de-AT" : "en-GB", {
+      dateStyle: "medium",
+      timeStyle: "short",
+    }).format(new Date(state.file.modifiedTime))
+    : "";
+  const files = [...state.driveFiles];
+  if (state.file && !files.some((file) => file.id === state.file.id)) files.unshift(state.file);
+  elements.driveFileSelect.replaceChildren();
+  for (const file of files) {
+    const option = document.createElement("option");
+    option.value = file.id;
+    option.textContent = file.name;
+    option.selected = file.id === state.file?.id;
+    elements.driveFileSelect.append(option);
+  }
+  elements.driveFileSelect.disabled = state.busy || files.length === 0;
+  elements.openDriveFile.disabled = state.busy || files.length === 0;
+  elements.logPanel.hidden = state.activeTab !== "log";
+  elements.accountPanel.hidden = state.activeTab !== "account";
+  elements.settingsPanel.hidden = state.activeTab !== "settings";
+  for (const button of document.querySelectorAll("[data-tab]")) {
+    button.classList.toggle("is-active", button.dataset.tab === state.activeTab);
+  }
+  renderLog();
+  renderAccount();
+  renderSettings();
+}
 
-  elements.reload.addEventListener("click", async () => {
-    if (state.busy) return;
-    setBusy(true);
-    try {
-      const file = await findDataFile();
-      if (!file) throw new Error("The TimeTool file could not be found in Google Drive.");
-      await readDataFile(file);
-      setNotice("Reloaded the latest file from Google Drive.");
-    } catch (error) {
-      setNotice(error.message, "error");
-    } finally {
-      setBusy(false);
+function openDayDialog(key) {
+  state.editingDate = key;
+  const record = state.data.records[key] || {};
+  elements.dayDialogTitle.textContent = formatDate(dateFromKey(key), state.data.language);
+  $("#editStart").value = record.start || "";
+  $("#editEnd").value = record.end || "";
+  $("#editBreak").value = record.lunch_minutes ?? "";
+  $("#editStatus").value = record.day_status || "";
+  $("#editTarget").value = record.target_minutes_override == null
+    ? ""
+    : formatDuration(record.target_minutes_override);
+  $("#editWorkFactor").value = record.work_factor ?? "";
+  $("#editOvertimeFactor").value = record.overtime_factor ?? "";
+  elements.dayDialog.showModal();
+}
+
+function applyCellValue(data, record, field, rawValue) {
+  const value = String(rawValue).trim();
+  if (field === "start" || field === "end") {
+    if (value) {
+      const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value);
+      if (!match) throw new Error("Time must use 24-hour HH:MM format.");
+    }
+    if (value) record[field] = value;
+    else delete record[field];
+    if (record.start && record.end) recordWorkedMinutes(record, data.default_lunch_minutes);
+    return;
+  }
+  if (field === "lunch_minutes") {
+    if (!value) delete record.lunch_minutes;
+    else {
+      const lunch = Number(value);
+      if (!Number.isInteger(lunch) || lunch < 0 || lunch > 1440) {
+        throw new Error("Break must be between 0 and 1440 minutes.");
+      }
+      record.lunch_minutes = lunch;
+    }
+    if (record.start && record.end) recordWorkedMinutes(record, data.default_lunch_minutes);
+    return;
+  }
+  if (field === "target") {
+    if (!value) {
+      delete record.target_minutes_override;
+      return;
+    }
+    const target = value.includes(":") ? parseDuration(value) : hoursToMinutes(value);
+    if (target < 0 || target > 1440) throw new Error("Target must be between 0 and 24 hours.");
+    record.target_minutes_override = target;
+    return;
+  }
+  if (field === "work_factor" || field === "overtime_factor") {
+    if (!value) {
+      delete record[field];
+      return;
+    }
+    const normalized = value.replace(",", ".");
+    const parsed = Number(normalized);
+    if (!Number.isFinite(parsed)) {
+      throw new Error(`${field === "work_factor" ? "Worked-hours" : "Overtime"} factor must be a number.`);
+    }
+    if (parsed < 0 || parsed > 10) {
+      throw new Error(`${field === "work_factor" ? "Worked-hours" : "Overtime"} factor must be between 0 and 10.`);
+    }
+    record[field] = parsed;
+  }
+}
+
+function setDayStatus(record, status) {
+  if (status) record.day_status = status;
+  else delete record.day_status;
+}
+
+function removeEmptyRecord(data, key, record) {
+  if (Object.keys(record).length === 0) delete data.records[key];
+  else data.records[key] = record;
+}
+
+async function saveDayDialog() {
+  const key = state.editingDate;
+  await mutateData((data) => {
+    const record = { ...(data.records[key] || {}) };
+    const start = $("#editStart").value;
+    const end = $("#editEnd").value;
+    delete record.start;
+    delete record.end;
+    applyCellValue(data, record, "start", start);
+    applyCellValue(data, record, "end", end);
+    applyCellValue(data, record, "lunch_minutes", $("#editBreak").value);
+    applyCellValue(data, record, "target", $("#editTarget").value);
+    applyCellValue(data, record, "work_factor", $("#editWorkFactor").value);
+    applyCellValue(data, record, "overtime_factor", $("#editOvertimeFactor").value);
+    setDayStatus(record, $("#editStatus").value);
+    removeEmptyRecord(data, key, record);
+  });
+  elements.dayDialog.close();
+  setNotice(t("saved"));
+}
+
+async function clearOneDay() {
+  const key = state.editingDate;
+  await mutateData((data) => { delete data.records[key]; });
+  elements.dayDialog.close();
+  setNotice(t("saved"));
+}
+
+async function applySelectedStatus() {
+  const status = elements.bulkStatus.value;
+  const keys = getSelection();
+  if (!keys.length) {
+    setNotice(t("selectAtLeastOne"), "warning");
+    return;
+  }
+  await mutateData((data) => {
+    for (const key of keys) {
+      const record = { ...(data.records[key] || {}) };
+      setDayStatus(record, status);
+      removeEmptyRecord(data, key, record);
     }
   });
+  setNotice(t("saved"));
+}
 
-  elements.export.addEventListener("click", () => {
-    if (!state.data) return;
-    const blob = new Blob([`${JSON.stringify(state.data, null, 2)}\n`], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = FILE_NAME;
-    anchor.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+async function clearSelectedDays() {
+  const keys = getSelection();
+  if (!keys.length) {
+    setNotice(t("selectAtLeastOne"), "warning");
+    return;
+  }
+  if (!window.confirm(t("clearConfirm", { count: keys.length }))) return;
+  await mutateData((data) => {
+    for (const key of keys) delete data.records[key];
   });
+  setNotice(t("saved"));
+}
 
+function openBatchDialog() {
+  const keys = getSelection();
+  if (!keys.length) {
+    setNotice(t("selectAtLeastOne"), "warning");
+    return;
+  }
+  elements.batchCount.textContent = t("selected", { count: keys.length });
+  $("#batchValue").value = "";
+  elements.batchDialog.showModal();
+}
+
+async function saveBatchEdit() {
+  const field = $("#batchField").value;
+  const value = $("#batchValue").value;
+  const keys = getSelection();
+  await mutateData((data) => {
+    for (const key of keys) {
+      const record = { ...(data.records[key] || {}) };
+      applyCellValue(data, record, field, value);
+      removeEmptyRecord(data, key, record);
+    }
+  });
+  elements.batchDialog.close();
+  setNotice(t("saved"));
+}
+
+function openBalanceDialog(monthKey, calculated, final) {
+  state.editingBalanceMonth = monthKey;
+  elements.balanceDialogTitle.textContent = formatMonthKey(monthKey);
+  elements.balanceValue.value = formatDuration(final);
+  elements.balanceValue.dataset.calculated = String(calculated);
+  elements.balanceDialog.showModal();
+}
+
+async function saveBalance() {
+  const monthKey = state.editingBalanceMonth;
+  const finalMinutes = parseDuration(elements.balanceValue.value);
+  const calculatedMinutes = Number(elements.balanceValue.dataset.calculated);
+  await mutateData((data) => {
+    data.month_overrides[monthKey] = {
+      calculated_minutes: calculatedMinutes,
+      final_minutes: finalMinutes,
+    };
+  });
+  elements.balanceDialog.close();
+  setNotice(t("saved"));
+}
+
+async function resetMonthBalance(monthKey) {
+  if (!window.confirm(t("resetConfirm", { month: formatMonthKey(monthKey) }))) return;
+  await mutateData((data) => { delete data.month_overrides[monthKey]; });
+  setNotice(t("saved"));
+}
+
+async function saveSettings(event) {
+  event.preventDefault();
+  const weeklyHours = {};
+  for (const input of elements.weekdayInputs.querySelectorAll("input")) {
+    weeklyHours[input.dataset.weekday] = hoursToMinutes(input.value) / 60;
+  }
+  const defaultLunch = Number($("#defaultLunch").value);
+  if (!Number.isInteger(defaultLunch) || defaultLunch < 0 || defaultLunch > 1440) {
+    throw new Error("Default break must be between 0 and 1440 minutes.");
+  }
+  const standardDayHours = hoursToMinutes($("#standardDay").value) / 60;
+  const overtimeFactor = factorValue($("#overtimeFactor").value, "Overtime");
+  const useNegativeFactor = $("#useNegativeFactor").checked;
+  const negativeFactor = useNegativeFactor
+    ? factorValue($("#negativeFactor").value, "Negative overtime")
+    : 1;
+  await mutateData((data) => {
+    data.weekly_hours = weeklyHours;
+    data.default_lunch_minutes = defaultLunch;
+    data.standard_day_hours = standardDayHours;
+    data.overtime_factor = overtimeFactor;
+    data.use_negative_overtime_factor = useNegativeFactor;
+    data.negative_overtime_factor = negativeFactor;
+    data.overtime_period = $("#overtimePeriod").value;
+    data.language = $("#language").value;
+  });
+  setNotice(t("savedSettings"));
+}
+
+function factorValue(value, label) {
+  const parsed = Number(String(value).trim().replace(",", "."));
+  if (!Number.isFinite(parsed)) throw new Error(`${label} factor must be a number.`);
+  if (parsed < 0 || parsed > 10) throw new Error(`${label} factor must be between 0 and 10.`);
+  return parsed;
+}
+
+async function saveVacationBalance() {
+  const annualDays = Number($("#vacationAnnual").value);
+  const carryoverDays = Number($("#vacationCarryover").value);
+  if (!Number.isInteger(annualDays) || annualDays < 0 || !Number.isInteger(carryoverDays) || carryoverDays < 0) {
+    throw new Error("Vacation days must be whole non-negative numbers.");
+  }
+  const year = String(state.currentDate.getFullYear());
+  await mutateData((data) => {
+    data.vacation_entitlements[year] = { annual_days: annualDays, carryover_days: carryoverDays };
+  });
+  setNotice(t("savedLeave"));
+}
+
+async function saveCareLeaveBalance() {
+  const annualDays = Number($("#careLeaveAnnual").value);
+  if (!Number.isInteger(annualDays) || annualDays < 0) {
+    throw new Error("Care-leave days must be a whole non-negative number.");
+  }
+  const year = String(state.currentDate.getFullYear());
+  await mutateData((data) => {
+    data.care_leave_entitlements[year] = { annual_days: annualDays };
+  });
+  setNotice(t("savedLeave"));
+}
+
+function navigate(direction) {
+  if (state.viewMode === "week") state.currentDate = addDays(state.currentDate, 7 * direction);
+  else if (state.viewMode === "month") state.currentDate = addMonths(state.currentDate, direction);
+  else state.currentDate = new Date(state.currentDate.getFullYear() + direction, state.currentDate.getMonth(), state.currentDate.getDate(), 12);
+  state.selectedDates = new Set([dateKey(state.currentDate)]);
+  state.selectionAnchor = dateKey(state.currentDate);
+  renderAll();
+}
+
+function goToToday() {
+  state.currentDate = dateFromKey(localToday());
+  state.selectedDates = new Set([localToday()]);
+  state.selectionAnchor = localToday();
+  state.multiSelect = false;
+  renderAll();
+}
+
+function changeView(viewMode) {
+  state.viewMode = viewMode;
+  renderAll();
+}
+
+function changeTab(tab) {
+  state.activeTab = tab;
+  renderAll();
+}
+
+async function reloadData() {
+  if (!state.file) throw new Error(t("missingFile"));
+  await readDataFile(state.file);
+  setNotice(t("reloaded"));
+}
+
+async function openSelectedDriveFile() {
+  const file = state.driveFiles.find((item) => item.id === elements.driveFileSelect.value);
+  if (!file) throw new Error(t("missingFile"));
+  await readDataFile(file);
+  setNotice(t("opened", { name: file.name }));
+}
+
+function downloadData() {
+  if (!state.data) return;
+  const blob = new Blob([`${JSON.stringify(state.data, null, 2)}\n`], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = state.file?.name || DEFAULT_FILE_NAME;
+  anchor.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function importData(file) {
+  const imported = normalizeData(JSON.parse(await file.text()));
+  if (!window.confirm(t("importedConfirm"))) return;
+  const previous = state.data;
+  state.data = imported;
+  try {
+    await persistData();
+    renderAll();
+    setNotice(t("imported"));
+  } catch (error) {
+    state.data = previous;
+    throw error;
+  }
+}
+
+async function saveAsCopy() {
+  const name = window.prompt(t("saveCopyPrompt"), t("saveCopyDefault"));
+  if (name === null) return;
+  const normalizedName = name.trim();
+  if (!normalizedName) throw new Error("Enter a file name.");
+  await uploadNewDataFile(normalizedName, state.data);
+  renderAll();
+  setNotice(t("saveCopyDone", { name: normalizedName }));
+}
+
+function connect() {
+  const clientId = window.TIMETOOL_CONFIG?.googleClientId?.trim();
+  if (!clientId) {
+    setNotice(t("missingConfig"), "warning");
+    return;
+  }
+  if (!window.google?.accounts?.oauth2) {
+    setNotice("Google sign-in is still loading. Please try again in a moment.", "warning");
+    return;
+  }
+  state.tokenClient = window.google.accounts.oauth2.initTokenClient({
+    client_id: clientId,
+    scope: DRIVE_SCOPE,
+    callback: async (response) => {
+      if (response.error) {
+        setNotice(`Google sign-in failed: ${response.error}`, "error");
+        return;
+      }
+      state.accessToken = response.access_token;
+      await runAction(loadOrCreateData);
+    },
+    error_callback: (error) => setNotice(error.message || "Google sign-in could not be completed.", "error"),
+  });
+  state.tokenClient.requestAccessToken();
+}
+
+function disconnect() {
+  if (state.accessToken && window.google?.accounts?.oauth2) {
+    window.google.accounts.oauth2.revoke(state.accessToken);
+  }
+  state.accessToken = null;
+  state.file = null;
+  state.data = null;
+  state.selectedDates = new Set([localToday()]);
+  setConnected(false);
+  setNotice(t("disconnectMessage"));
+  renderAll();
+}
+
+function installEvents() {
+  elements.connect.addEventListener("click", connect);
+  elements.disconnect.addEventListener("click", disconnect);
+  elements.reload.addEventListener("click", () => runAction(reloadData));
+  elements.openDriveFile.addEventListener("click", () => runAction(openSelectedDriveFile));
+  elements.export.addEventListener("click", downloadData);
   elements.import.addEventListener("click", () => elements.importFile.click());
   elements.importFile.addEventListener("change", async () => {
     const file = elements.importFile.files?.[0];
     if (!file) return;
-    setBusy(true);
-    try {
-      const imported = normalizeData(JSON.parse(await file.text()));
-      if (!window.confirm("Replace the current TimeTool data in Google Drive with this file?")) return;
-      state.data = imported;
-      await persistData();
-      render();
-      setNotice("Imported and saved the JSON file to Google Drive.");
-    } catch (error) {
-      setNotice(error.message, "error");
-    } finally {
-      elements.importFile.value = "";
-      setBusy(false);
-    }
+    await runAction(() => importData(file));
+    elements.importFile.value = "";
   });
-
-  if (!window.TIMETOOL_CONFIG?.googleClientId) {
-    elements.setupText.textContent = "Add a Google OAuth client ID to web/config.js to enable Drive sign-in. The app can then create a visible TimeTool data file in your Drive.";
-  } else {
-    elements.setupText.textContent = "Sign in with Google to create or open your TimeTool data file.";
+  elements.saveAs.addEventListener("click", () => runAction(saveAsCopy));
+  $("#previousButton").addEventListener("click", () => navigate(-1));
+  $("#nextButton").addEventListener("click", () => navigate(1));
+  $("#todayButton").addEventListener("click", goToToday);
+  for (const button of document.querySelectorAll("[data-view]")) {
+    button.addEventListener("click", () => changeView(button.dataset.view));
   }
-
-  elements.date.value = localDateString();
-
-  if ("serviceWorker" in navigator) {
-    window.addEventListener("load", () => {
-      navigator.serviceWorker.register("./sw.js").catch((error) => {
-        console.error("Could not register the service worker.", error);
-      });
+  for (const button of document.querySelectorAll("[data-tab]")) {
+    button.addEventListener("click", () => changeTab(button.dataset.tab));
+  }
+  elements.multiSelect.addEventListener("click", () => {
+    state.multiSelect = !state.multiSelect;
+    if (!state.multiSelect) state.selectedDates = new Set([dateKey(state.currentDate)]);
+    renderAll();
+  });
+  $("#useNegativeFactor").addEventListener("change", () => {
+    $("#negativeFactor").disabled = !$("#useNegativeFactor").checked;
+  });
+  elements.applyStatus.addEventListener("click", () => runAction(applySelectedStatus));
+  elements.clearDays.addEventListener("click", () => runAction(clearSelectedDays));
+  elements.batchEdit.addEventListener("click", openBatchDialog);
+  elements.dayEditForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    runAction(saveDayDialog);
+  });
+  $("#clearDayButton").addEventListener("click", () => runAction(clearOneDay));
+  elements.batchForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    runAction(saveBatchEdit);
+  });
+  elements.balanceForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    runAction(saveBalance);
+  });
+  elements.settingsForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    runAction(() => saveSettings(event));
+  });
+  $("#saveVacationButton").addEventListener("click", () => runAction(saveVacationBalance));
+  $("#saveCareLeaveButton").addEventListener("click", () => runAction(saveCareLeaveBalance));
+  for (const button of document.querySelectorAll("[data-close-dialog]")) {
+    button.addEventListener("click", () => button.closest("dialog").close());
+  }
+  for (const dialog of document.querySelectorAll("dialog")) {
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) dialog.close();
     });
   }
-})();
+  window.addEventListener("keydown", (event) => {
+    if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "a") return;
+    if (event.target.closest("input, select, textarea") || document.querySelector("dialog[open]")) return;
+    event.preventDefault();
+    state.multiSelect = true;
+    state.selectedDates = new Set(getVisibleDates().map(dateKey));
+    renderAll();
+  });
+}
+
+applyTranslations();
+installEvents();
+renderAll();
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch((error) => {
+      console.error("Could not register the service worker.", error);
+    });
+  });
+}

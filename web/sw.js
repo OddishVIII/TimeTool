@@ -1,10 +1,11 @@
-const CACHE_NAME = "timetool-shell-v1";
+const CACHE_NAME = "timetool-shell-v2";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./styles.css",
   "./config.js",
   "./app.js",
+  "./domain.js",
   "./manifest.webmanifest",
   "./icon.svg",
 ];

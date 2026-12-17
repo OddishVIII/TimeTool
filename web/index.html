@@ -10,8 +10,6 @@
     <link rel="icon" href="./icon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="./styles.css">
     <script src="https://accounts.google.com/gsi/client" async defer></script>
-    <script src="./config.js" defer></script>
-    <script src="./app.js" defer></script>
   </head>
   <body>
     <header class="topbar">
@@ -29,13 +27,13 @@
     <main class="page">
       <section class="intro">
         <div>
-          <p class="eyebrow">YOUR WORK, AT A GLANCE</p>
-          <h1>A calmer way to track your time.</h1>
-          <p class="intro-copy">Your time data stays in your Google Drive. Sign in to open or create your TimeTool file.</p>
+          <p class="eyebrow" data-i18n="eyebrow">YOUR WORK, AT A GLANCE</p>
+          <h1 data-i18n="headline">A calmer way to track your time.</h1>
+          <p class="intro-copy" data-i18n="intro">Your time data stays in your Google Drive. Sign in to open or create your TimeTool file.</p>
         </div>
         <div class="intro-note">
           <span class="note-icon" aria-hidden="true">↗</span>
-          <span>One Drive file, available on your devices</span>
+          <span data-i18n="introNote">One Drive file, available on your devices</span>
         </div>
       </section>
 
@@ -44,101 +42,300 @@
       <section id="setupCard" class="card setup-card">
         <div class="setup-icon" aria-hidden="true">☁</div>
         <div>
-          <h2>Connect your storage</h2>
+          <h2 data-i18n="setupTitle">Connect your storage</h2>
           <p id="setupText">Sign in with Google to create or open your TimeTool data file.</p>
-          <p class="privacy-note">TimeTool only requests access to files it creates. Your data is not included in this website.</p>
+          <p class="privacy-note" data-i18n="privacy">TimeTool only requests access to files it creates. Your data is not included in this website.</p>
         </div>
       </section>
 
       <section id="tracker" class="tracker" hidden>
         <div class="section-heading">
           <div>
-            <p class="eyebrow">DAILY LOG</p>
-            <h2>Record your day</h2>
+            <p class="eyebrow" data-i18n="workspace">WORKSPACE</p>
+            <h2 data-i18n="workspaceTitle">Time overview</h2>
           </div>
           <div class="file-actions">
-            <button id="reloadButton" class="button button-light" type="button">Reload</button>
-            <button id="exportButton" class="button button-light" type="button">Download backup</button>
-            <button id="importButton" class="button button-light" type="button">Import JSON</button>
+            <button id="reloadButton" class="button button-light" type="button" data-i18n="reload">Reload</button>
+            <button id="exportButton" class="button button-light" type="button" data-i18n="export">Download JSON</button>
+            <button id="importButton" class="button button-light" type="button" data-i18n="import">Import JSON</button>
+            <button id="saveAsButton" class="button button-light" type="button" data-i18n="saveAs">Save copy to Drive</button>
             <input id="importFile" type="file" accept="application/json,.json" hidden>
           </div>
         </div>
 
-        <div class="tracker-grid">
-          <form id="dayForm" class="card entry-card">
-            <div class="card-heading">
-              <div>
-                <h3>Time entry</h3>
-                <p>Changes are saved to Google Drive when you press Save.</p>
-              </div>
-              <label class="date-field" for="entryDate">
-                <span>Date</span>
-                <input id="entryDate" name="date" type="date" required>
-              </label>
-            </div>
-
-            <div class="form-grid">
-              <label for="startTime">Start
-                <input id="startTime" name="start" type="time">
-              </label>
-              <label for="endTime">End
-                <input id="endTime" name="end" type="time">
-              </label>
-              <label for="breakMinutes">Break (minutes)
-                <input id="breakMinutes" name="break" type="number" min="0" max="1440" step="1">
-              </label>
-              <label for="dayStatus">Day type
-                <select id="dayStatus" name="status">
-                  <option value="">Normal workday</option>
-                  <option value="vacation">Vacation</option>
-                  <option value="care_leave">Care leave</option>
-                  <option value="sick">Sick leave</option>
-                  <option value="excluded">Excluded</option>
-                </select>
-              </label>
-              <label for="targetHours">Target override (hours)
-                <input id="targetHours" name="target" type="number" min="0" max="24" step="any" placeholder="Use schedule">
-              </label>
-            </div>
-
-            <div class="entry-summary">
-              <div>
-                <span class="summary-label">Worked</span>
-                <strong id="workedSummary">0:00</strong>
-              </div>
-              <div>
-                <span class="summary-label">Target</span>
-                <strong id="targetSummary">0:00</strong>
-              </div>
-              <div>
-                <span class="summary-label">Difference</span>
-                <strong id="differenceSummary">0:00</strong>
-              </div>
-            </div>
-
-            <div class="form-footer">
-              <span class="muted">Use 24-hour time. Break is in whole minutes.</span>
-              <button class="button button-primary" type="submit">Save day</button>
-            </div>
-          </form>
-
-          <aside class="card file-card">
-            <p class="eyebrow">CONNECTED FILE</p>
-            <h3 id="fileName">TimeTool data.json</h3>
-            <p id="fileDescription" class="muted">Stored in the root of your Google Drive.</p>
-            <div class="file-divider"></div>
-            <p class="eyebrow">RECENT ENTRIES</p>
-            <div id="recentEntries" class="recent-entries"></div>
-          </aside>
+        <div class="file-strip">
+          <span class="file-dot" aria-hidden="true"></span>
+          <span id="fileName">TimeTool data.json</span>
+          <span id="fileDescription" class="muted"></span>
+          <div class="file-open-control">
+            <select id="driveFileSelect" aria-label="Drive data file"></select>
+            <button id="openDriveFileButton" class="button button-light" type="button" data-i18n="openDriveFile">Open Drive file</button>
+          </div>
         </div>
 
-        <p class="migration-note">This web version is an initial daily-log release. The desktop app’s full overtime, calendar, and settings features are not migrated yet.</p>
+        <nav class="tabs" aria-label="TimeTool sections">
+          <button type="button" class="tab-button is-active" data-tab="log" data-i18n="timeLog">Time log</button>
+          <button type="button" class="tab-button" data-tab="account" data-i18n="overtimeAccount">Overtime account</button>
+          <button type="button" class="tab-button" data-tab="settings" data-i18n="settings">Settings</button>
+        </nav>
+
+        <section id="logPanel" class="panel">
+          <div class="navigation card">
+            <button id="previousButton" class="button button-quiet" type="button" aria-label="Previous period">‹</button>
+            <button id="todayButton" class="button button-light" type="button" data-i18n="today">Today</button>
+            <h3 id="periodTitle"></h3>
+            <button id="nextButton" class="button button-quiet" type="button" aria-label="Next period">›</button>
+            <div class="view-switch" role="group" aria-label="Calendar view">
+              <button type="button" data-view="week" data-i18n="week">Week</button>
+              <button type="button" data-view="month" data-i18n="month">Month</button>
+              <button type="button" data-view="year" data-i18n="year">Year</button>
+            </div>
+          </div>
+
+          <div class="selection-toolbar card">
+            <div class="selection-info">
+              <button id="multiSelectButton" class="button button-light" type="button" data-i18n="selectMultiple">Select multiple</button>
+              <strong id="selectionCount">1 selected</strong>
+            </div>
+            <div class="selection-actions">
+              <label class="compact-field">
+                <span data-i18n="setStatus">Set status</span>
+                <select id="bulkStatus">
+                  <option value="" data-i18n="normalWorkday">Normal workday</option>
+                  <option value="vacation" data-i18n="vacation">Vacation</option>
+                  <option value="care_leave" data-i18n="careLeave">Care leave</option>
+                  <option value="sick" data-i18n="sick">Sick leave</option>
+                  <option value="excluded" data-i18n="excluded">Excluded</option>
+                </select>
+              </label>
+              <button id="applyStatusButton" class="button button-light" type="button" data-i18n="apply">Apply</button>
+              <button id="batchEditButton" class="button button-light" type="button" data-i18n="batchEdit">Batch edit</button>
+              <button id="clearDaysButton" class="button button-danger" type="button" data-i18n="clearSelected">Clear selected</button>
+            </div>
+          </div>
+
+          <div id="periodSummary" class="summary-grid"></div>
+          <div id="dayList" class="day-list"></div>
+          <div id="yearCalendar" class="year-calendar" hidden></div>
+          <div class="legend card">
+            <span><i class="legend-swatch swatch-entry"></i><span data-i18n="entry">Entry</span></span>
+            <span><i class="legend-swatch swatch-vacation"></i><span data-i18n="vacation">Vacation</span></span>
+            <span><i class="legend-swatch swatch-care"></i><span data-i18n="careLeave">Care leave</span></span>
+            <span><i class="legend-swatch swatch-sick"></i><span data-i18n="sick">Sick leave</span></span>
+            <span><i class="legend-swatch swatch-missed"></i><span data-i18n="missed">Missed day</span></span>
+            <span><i class="legend-swatch swatch-holiday"></i><span data-i18n="holiday">Holiday</span></span>
+            <span><i class="legend-swatch swatch-weekend"></i><span data-i18n="weekend">Weekend</span></span>
+            <span><i class="legend-swatch swatch-excluded"></i><span data-i18n="excluded">Excluded</span></span>
+          </div>
+        </section>
+
+        <section id="accountPanel" class="panel" hidden>
+          <div id="accountSummary" class="summary-grid"></div>
+          <div class="card panel-card">
+            <div class="panel-heading">
+              <div>
+                <h3 data-i18n="accountHistory">Monthly overtime account</h3>
+                <p class="muted" data-i18n="accountHelp">Closed periods add to the account. Open periods remain provisional until they close.</p>
+              </div>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th data-i18n="month">Month</th>
+                    <th data-i18n="change">Change</th>
+                    <th data-i18n="calculatedBalance">Calculated balance</th>
+                    <th data-i18n="accountBalance">Account balance</th>
+                    <th data-i18n="actions">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="accountRows"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="card panel-card">
+            <h3 data-i18n="currentPeriod">Current period</h3>
+            <p id="periodExplanation" class="muted"></p>
+            <div id="periodLedger" class="ledger-list"></div>
+          </div>
+        </section>
+
+        <section id="settingsPanel" class="panel" hidden>
+          <form id="settingsForm" class="settings-grid">
+            <section class="card panel-card settings-main">
+              <h3 data-i18n="weeklySchedule">Expected hours per weekday</h3>
+              <div id="weekdayInputs" class="weekday-grid"></div>
+              <div class="form-grid settings-general">
+                <label for="defaultLunch" data-i18n="defaultBreak">Default break (minutes)
+                  <input id="defaultLunch" type="number" min="0" max="1440" step="1">
+                </label>
+                <label for="standardDay" data-i18n="standardDay">Standard day (hours)
+                  <input id="standardDay" type="number" min="0" max="24" step="any">
+                </label>
+                <label for="overtimeFactor" data-i18n="defaultFactor">Overtime factor for plus hours
+                  <input id="overtimeFactor" type="number" min="0" max="10" step="any">
+                </label>
+                <label for="overtimePeriod" data-i18n="period">Overtime period
+                  <select id="overtimePeriod">
+                    <option value="week" data-i18n="calendarWeek">Calendar week (Mon–Sun)</option>
+                    <option value="month" data-i18n="calendarMonth">Calendar month</option>
+                  </select>
+                </label>
+                <label class="check-field" for="useNegativeFactor">
+                  <input id="useNegativeFactor" type="checkbox">
+                  <span data-i18n="negativeFactorToggle">Use a separate factor for negative balances</span>
+                </label>
+                <label for="negativeFactor" data-i18n="negativeFactor">Factor for minus hours
+                  <input id="negativeFactor" type="number" min="0" max="10" step="any">
+                </label>
+                <label for="language" data-i18n="language">Language
+                  <select id="language">
+                    <option value="en">English</option>
+                    <option value="de">Deutsch</option>
+                  </select>
+                </label>
+              </div>
+              <div class="form-footer">
+                <button class="button button-primary" type="submit" data-i18n="saveSettings">Save settings</button>
+              </div>
+            </section>
+
+            <section class="card panel-card leave-card">
+              <h3 data-i18n="vacationBalance">Vacation days</h3>
+              <p id="vacationYear" class="muted"></p>
+              <div class="form-grid">
+                <label for="vacationAnnual" data-i18n="annualVacation">Annual vacation
+                  <input id="vacationAnnual" type="number" min="0" step="1">
+                </label>
+                <label for="vacationCarryover" data-i18n="carryover">Carryover from previous year
+                  <input id="vacationCarryover" type="number" min="0" step="1">
+                </label>
+              </div>
+              <p id="vacationUsage" class="usage-note"></p>
+              <button id="saveVacationButton" class="button button-light" type="button" data-i18n="saveVacation">Save vacation</button>
+            </section>
+
+            <section class="card panel-card leave-card">
+              <h3 data-i18n="careLeaveBalance">Care-leave days</h3>
+              <p id="careLeaveYear" class="muted"></p>
+              <label for="careLeaveAnnual" data-i18n="annualCareLeave">Annual entitlement
+                <input id="careLeaveAnnual" type="number" min="0" step="1">
+              </label>
+              <p id="careLeaveUsage" class="usage-note"></p>
+              <button id="saveCareLeaveButton" class="button button-light" type="button" data-i18n="saveCareLeave">Save care leave</button>
+            </section>
+
+            <p class="settings-help" data-i18n="settingsHelp">Work factor adjusts the day's work before comparison with target. Overtime is settled within each selected period.</p>
+          </form>
+        </section>
       </section>
+
+      <dialog id="dayDialog" class="app-dialog">
+        <form id="dayEditForm" method="dialog">
+          <div class="dialog-heading">
+            <div>
+              <p class="eyebrow" data-i18n="dayEntry">DAY ENTRY</p>
+              <h2 id="dayDialogTitle"></h2>
+            </div>
+            <button type="button" class="icon-button" data-close-dialog aria-label="Close">×</button>
+          </div>
+          <div class="form-grid">
+            <label for="editStart" data-i18n="start">Start
+              <input id="editStart" type="time">
+            </label>
+            <label for="editEnd" data-i18n="end">End
+              <input id="editEnd" type="time">
+            </label>
+            <label for="editBreak" data-i18n="breakMinutes">Break (minutes)
+              <input id="editBreak" type="number" min="0" max="1440" step="1">
+            </label>
+            <label for="editStatus" data-i18n="dayType">Day type
+              <select id="editStatus">
+                <option value="" data-i18n="normalWorkday">Normal workday</option>
+                <option value="vacation" data-i18n="vacation">Vacation</option>
+                <option value="care_leave" data-i18n="careLeave">Care leave</option>
+                <option value="sick" data-i18n="sick">Sick leave</option>
+                <option value="excluded" data-i18n="excluded">Excluded</option>
+              </select>
+            </label>
+            <label for="editTarget" data-i18n="targetOverride">Target override (H:MM or hours)
+              <input id="editTarget" inputmode="decimal" placeholder="Use schedule">
+            </label>
+            <label for="editWorkFactor" data-i18n="workFactor">Work factor
+              <input id="editWorkFactor" type="number" min="0" max="10" step="any" placeholder="1">
+            </label>
+            <label for="editOvertimeFactor" data-i18n="overtimeFactor">Overtime factor
+              <input id="editOvertimeFactor" type="number" min="0" max="10" step="any" placeholder="Default">
+            </label>
+          </div>
+          <div class="dialog-footer">
+            <button id="clearDayButton" class="button button-danger" type="button" data-i18n="clearDay">Clear day</button>
+            <span class="spacer"></span>
+            <button class="button button-light" type="button" data-close-dialog data-i18n="cancel">Cancel</button>
+            <button class="button button-primary" type="submit" data-i18n="save">Save</button>
+          </div>
+        </form>
+      </dialog>
+
+      <dialog id="batchDialog" class="app-dialog">
+        <form id="batchForm" method="dialog">
+          <div class="dialog-heading">
+            <div>
+              <p class="eyebrow" data-i18n="batchEdit">BATCH EDIT</p>
+              <h2 data-i18n="editSelected">Edit selected days</h2>
+            </div>
+            <button type="button" class="icon-button" data-close-dialog aria-label="Close">×</button>
+          </div>
+          <p id="batchCount" class="muted"></p>
+          <div class="form-grid">
+            <label for="batchField" data-i18n="field">Field
+              <select id="batchField">
+                <option value="start" data-i18n="start">Start</option>
+                <option value="end" data-i18n="end">End</option>
+                <option value="lunch_minutes" data-i18n="breakMinutes">Break (minutes)</option>
+                <option value="target" data-i18n="targetOverride">Target override</option>
+                <option value="work_factor" data-i18n="workFactor">Work factor</option>
+                <option value="overtime_factor" data-i18n="overtimeFactor">Overtime factor</option>
+              </select>
+            </label>
+            <label for="batchValue" data-i18n="value">Value
+              <input id="batchValue" type="text">
+            </label>
+          </div>
+          <div class="dialog-footer">
+            <span class="spacer"></span>
+            <button class="button button-light" type="button" data-close-dialog data-i18n="cancel">Cancel</button>
+            <button class="button button-primary" type="submit" data-i18n="apply">Apply</button>
+          </div>
+        </form>
+      </dialog>
+
+      <dialog id="balanceDialog" class="app-dialog">
+        <form id="balanceForm" method="dialog">
+          <div class="dialog-heading">
+            <div>
+              <p class="eyebrow" data-i18n="manualAdjustment">MANUAL MONTH-END ADJUSTMENT</p>
+              <h2 id="balanceDialogTitle"></h2>
+            </div>
+            <button type="button" class="icon-button" data-close-dialog aria-label="Close">×</button>
+          </div>
+          <label for="balanceValue" data-i18n="closingBalance">Closing balance (H:MM; negative allowed)
+            <input id="balanceValue" type="text" required>
+          </label>
+          <div class="dialog-footer">
+            <span class="spacer"></span>
+            <button class="button button-light" type="button" data-close-dialog data-i18n="cancel">Cancel</button>
+            <button class="button button-primary" type="submit" data-i18n="save">Save</button>
+          </div>
+        </form>
+      </dialog>
 
       <footer class="footer">
         <span>TimeTool</span>
-        <span>Install from your browser menu to use it like an app.</span>
+        <span data-i18n="footer">Install from your browser menu to use it like an app.</span>
       </footer>
     </main>
+    <script src="./config.js"></script>
+    <script type="module" src="./app.js"></script>
   </body>
 </html>

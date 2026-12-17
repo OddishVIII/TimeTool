@@ -132,11 +132,19 @@ data anywhere. Version 1 files are upgraded when opened and saved.
 
 ## Web app setup
 
-An initial installable web version is in `web/`. It is a static site: GitHub
-Pages hosts the app, while Google Drive stores the visible `TimeTool data.json`
-file. The web version currently supports daily entries and importing/exporting
-JSON; the desktop app's full calendar, overtime, and settings features have not
-yet been migrated.
+The installable web app in `web/` is a responsive companion to the desktop app.
+It is a static site: GitHub Pages hosts the app, while Google Drive stores the
+visible JSON data file. It includes week/month/year views; daily time, target,
+work-factor, and overtime-factor editing; day statuses; multi-day status and
+batch edits; the year calendar; weekly or monthly overtime calculations and
+account history; manual month-end balance adjustments; annual vacation and
+care-leave balances; English and German; and JSON import/export. The same
+versioned JSON format is used by the desktop and web apps.
+
+On phones, the week and month logs use compact day cards, and the year calendar
+uses a single-column layout on narrow screens. The web app can be installed
+from the browser menu as a PWA. Drive revision checks prevent saving over a
+change made by another device without first reloading.
 
 To publish it:
 
@@ -155,11 +163,18 @@ To publish it:
 
 The client ID is public configuration, not a password. Do not put a client
 secret, access token, or personal time data in the repository. The web app
-creates a JSON file in the root of Drive and checks its revision before saving
-to help prevent overwriting a change made on another device. Use **Import
-JSON** to move an existing desktop data file into Drive. The PWA can be opened
-in a browser or installed from its browser menu; Drive access requires an
-internet connection.
+creates a JSON file in Drive and checks its revision before saving. Use
+**Import JSON** to move an existing desktop data file into Drive, **Download
+JSON** for a local backup, **Save copy to Drive** to create another data file,
+or **Open Drive file** to switch between TimeTool files available to the app.
+Drive access requires an internet connection.
+
+The current OAuth scope is `drive.file`: the app can list and open files it
+created, but it does not browse a user's whole Drive. Each Google account gets
+its own app-created file list. Sharing one data file with a second Google
+account requires adding a Google Picker flow so that account can explicitly
+select the shared file; that is not part of this version. Do not share Google
+account passwords as a workaround.
 
 ## Project layout
 
