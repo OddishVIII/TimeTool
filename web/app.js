@@ -27,14 +27,13 @@ const DEFAULT_FILE_NAME = "TimeTool data.json";
 
 const TEXT = {
   en: {
-    eyebrow: "YOUR WORK, AT A GLANCE", headline: "A calmer way to track your time.",
-    intro: "Your time data stays in your Google Drive. Sign in to open or create your TimeTool file.",
+    intro: "Connect Google Drive to manage your data. You can also load or save a local JSON file.",
     introNote: "One Drive file, available on your devices", setupTitle: "Connect your storage",
     privacy: "TimeTool only requests access to files it creates. Your data is not included in this website.",
-    workspace: "WORKSPACE", workspaceTitle: "Time overview", reload: "Reload",
-    export: "Download JSON", import: "Import JSON", saveAs: "Save copy to Drive",
+    workspace: "WORKSPACE", workspaceTitle: "Time overview",
+    saveDrive: "Save to Google Drive", loadDrive: "Load from Google Drive",
+    loadLocal: "Load local JSON file", saveLocal: "Save local JSON file",
     timeLog: "Time log", overtimeAccount: "Overtime account", settings: "Settings",
-    openDriveFile: "Open Drive file",
     today: "Today", week: "Week", month: "Month", year: "Year",
     selectMultiple: "Select multiple", selected: "{count} selected", setStatus: "Set status", date: "Date",
     normalWorkday: "Normal workday", vacation: "Vacation", careLeave: "Care leave",
@@ -67,10 +66,10 @@ const TEXT = {
     configured: "Sign in with Google to create or open your TimeTool data file.",
     missingConfig: "Add a Google OAuth client ID to web/config.js to enable Drive sign-in, then publish the site again.",
     opened: "Opened “{name}” from Google Drive.", created: "Created “{name}” in your Google Drive.",
-    saved: "Saved to Google Drive.", reloaded: "Reloaded the latest file from Google Drive.",
-    imported: "Imported and saved the JSON file to Google Drive.",
+    saved: "Saved to Google Drive.", loadedLocal: "Loaded the local file and saved it to Google Drive.",
+    savedLocal: "A local JSON file was downloaded to your device.",
     importedConfirm: "Replace the current TimeTool data in Google Drive with this file?",
-    unsaved: "This file changed on another device. Reload from Drive before saving to avoid overwriting newer data.",
+    unsaved: "This file changed on another device. Load the latest version from Drive before saving to avoid overwriting newer data.",
     missingFile: "The TimeTool file could not be found in Google Drive.",
     disconnectMessage: "Disconnected. Your file remains in Google Drive.",
     noEntries: "No time records for this period.", holidayDay: "Holiday",
@@ -82,21 +81,18 @@ const TEXT = {
     overrideInfo: "Manual closing balance: {value}", noHoliday: "No target",
     selectAtLeastOne: "Select at least one day first.",
     calculatedAtEdit: "Calculated at edit: {value}",
-    saveCopyPrompt: "Name for the new Drive data file:", saveCopyDefault: "TimeTool data copy.json",
-    saveCopyDone: "Saved a new Drive file named “{name}”.",
     clearConfirm: "Clear all records for {count} selected day(s)?",
     resetConfirm: "Reset the manual balance adjustment for {month}?",
     error: "Error", savedSettings: "Settings saved.", savedLeave: "Leave balance saved.",
   },
   de: {
-    eyebrow: "IHRE ARBEITSZEIT AUF EINEN BLICK", headline: "Arbeitszeit einfach im Blick.",
-    intro: "Ihre Zeitdaten bleiben in Google Drive. Melden Sie sich an, um Ihre TimeTool-Datei zu öffnen oder zu erstellen.",
+    intro: "Verbinden Sie Google Drive, um Ihre Daten zu verwalten. Sie können auch eine lokale JSON-Datei laden oder speichern.",
     introNote: "Eine Drive-Datei auf all Ihren Geräten", setupTitle: "Speicher verbinden",
     privacy: "TimeTool greift nur auf Dateien zu, die es selbst erstellt. Ihre Daten sind nicht Teil dieser Website.",
-    workspace: "ARBEITSBEREICH", workspaceTitle: "Zeitübersicht", reload: "Neu laden",
-    export: "JSON herunterladen", import: "JSON importieren", saveAs: "Kopie in Drive speichern",
+    workspace: "ARBEITSBEREICH", workspaceTitle: "Zeitübersicht",
+    saveDrive: "In Google Drive speichern", loadDrive: "Aus Google Drive laden",
+    loadLocal: "Lokale JSON-Datei laden", saveLocal: "Lokale JSON-Datei speichern",
     timeLog: "Zeiterfassung", overtimeAccount: "Überstundenkonto", settings: "Einstellungen",
-    openDriveFile: "Drive-Datei öffnen",
     today: "Heute", week: "Woche", month: "Monat", year: "Jahr",
     selectMultiple: "Mehrere auswählen", selected: "{count} ausgewählt", setStatus: "Status setzen", date: "Datum",
     normalWorkday: "Normaler Arbeitstag", vacation: "Urlaub", careLeave: "Pflegeurlaub",
@@ -129,10 +125,10 @@ const TEXT = {
     configured: "Melden Sie sich mit Google an, um Ihre TimeTool-Datei zu erstellen oder zu öffnen.",
     missingConfig: "Fügen Sie eine Google-OAuth-Client-ID zu web/config.js hinzu und veröffentlichen Sie die Website erneut.",
     opened: "„{name}“ aus Google Drive geöffnet.", created: "„{name}“ in Google Drive erstellt.",
-    saved: "In Google Drive gespeichert.", reloaded: "Neueste Datei aus Google Drive geladen.",
-    imported: "JSON-Datei importiert und in Google Drive gespeichert.",
+    saved: "In Google Drive gespeichert.", loadedLocal: "Lokale Datei geladen und in Google Drive gespeichert.",
+    savedLocal: "Eine lokale JSON-Datei wurde auf Ihr Gerät heruntergeladen.",
     importedConfirm: "Die aktuelle TimeTool-Datei in Google Drive durch diese Datei ersetzen?",
-    unsaved: "Die Datei wurde auf einem anderen Gerät geändert. Laden Sie sie vor dem Speichern neu, damit neuere Daten nicht überschrieben werden.",
+    unsaved: "Die Datei wurde auf einem anderen Gerät geändert. Laden Sie vor dem Speichern die aktuelle Drive-Version, damit neuere Daten nicht überschrieben werden.",
     missingFile: "Die TimeTool-Datei wurde in Google Drive nicht gefunden.",
     disconnectMessage: "Getrennt. Ihre Datei bleibt in Google Drive.",
     noEntries: "Keine Zeiteinträge für diesen Zeitraum.", holidayDay: "Feiertag",
@@ -145,8 +141,6 @@ const TEXT = {
     overrideInfo: "Manueller Monatsendstand: {value}", noHoliday: "Kein Soll",
     selectAtLeastOne: "Wählen Sie zuerst mindestens einen Tag aus.",
     calculatedAtEdit: "Berechnet bei der Änderung: {value}",
-    saveCopyPrompt: "Name der neuen Drive-Datei:", saveCopyDefault: "TimeTool Datenkopie.json",
-    saveCopyDone: "Neue Drive-Datei „{name}“ gespeichert.",
     clearConfirm: "Alle Einträge für {count} ausgewählte Tage leeren?",
     resetConfirm: "Manuelle Monatsänderung für {month} zurücksetzen?",
     error: "Fehler", savedSettings: "Einstellungen gespeichert.", savedLeave: "Urlaubsanspruch gespeichert.",
@@ -185,11 +179,10 @@ const elements = {
   setupText: $("#setupText"),
   tracker: $("#tracker"),
   notice: $("#notice"),
-  reload: $("#reloadButton"),
-  export: $("#exportButton"),
-  import: $("#importButton"),
+  saveDrive: $("#saveDriveButton"),
+  saveLocal: $("#saveLocalButton"),
+  loadLocal: $("#loadLocalButton"),
   importFile: $("#importFile"),
-  saveAs: $("#saveAsButton"),
   fileName: $("#fileName"),
   fileDescription: $("#fileDescription"),
   driveFileSelect: $("#driveFileSelect"),
@@ -244,6 +237,14 @@ const state = {
   multiSelect: false,
   editingDate: null,
   editingBalanceMonth: null,
+  yearClickTimeout: null,
+  yearClickKey: null,
+  yearClickModifiers: null,
+  longPressTimeout: null,
+  longPressStart: null,
+  longPressTriggered: false,
+  suppressYearClickKey: null,
+  suppressYearClickTimeout: null,
 };
 
 const WEEKDAYS = {
@@ -708,6 +709,84 @@ function toggleDateSelection(key, checked) {
   renderAll();
 }
 
+function cancelPendingYearClick() {
+  window.clearTimeout(state.yearClickTimeout);
+  state.yearClickTimeout = null;
+  state.yearClickKey = null;
+}
+
+function suppressNextYearDayClick(key) {
+  state.suppressYearClickKey = key;
+  window.clearTimeout(state.suppressYearClickTimeout);
+  state.suppressYearClickTimeout = window.setTimeout(() => {
+    state.suppressYearClickKey = null;
+    state.suppressYearClickTimeout = null;
+    state.longPressTriggered = false;
+  }, 1000);
+}
+
+function handleYearDayClick(key, event) {
+  if (state.suppressYearClickKey === key) {
+    state.suppressYearClickKey = null;
+    window.clearTimeout(state.suppressYearClickTimeout);
+    state.suppressYearClickTimeout = null;
+    state.longPressTriggered = false;
+    return;
+  }
+  if (state.yearClickKey === key) {
+    cancelPendingYearClick();
+    state.currentDate = dateFromKey(key);
+    state.selectedDates = new Set([key]);
+    state.selectionAnchor = key;
+    state.multiSelect = false;
+    state.viewMode = "week";
+    renderAll();
+    return;
+  }
+  if (state.yearClickTimeout) {
+    const previousKey = state.yearClickKey;
+    const modifiers = state.yearClickModifiers;
+    cancelPendingYearClick();
+    selectDate(previousKey, modifiers);
+  }
+  state.yearClickKey = key;
+  state.yearClickModifiers = {
+    shiftKey: event.shiftKey,
+    ctrlKey: event.ctrlKey,
+    metaKey: event.metaKey,
+  };
+  state.yearClickTimeout = window.setTimeout(() => {
+    const selectedKey = state.yearClickKey;
+    const modifiers = state.yearClickModifiers;
+    cancelPendingYearClick();
+    selectDate(selectedKey, modifiers);
+  }, 250);
+}
+
+function startYearDayLongPress(key, event) {
+  if (!event.isPrimary || event.button !== 0) return;
+  state.longPressStart = {
+    key,
+    pointerId: event.pointerId,
+    x: event.clientX,
+    y: event.clientY,
+  };
+  state.longPressTimeout = window.setTimeout(() => {
+    if (state.longPressStart?.key !== key) return;
+    state.longPressTimeout = null;
+    state.longPressTriggered = true;
+    suppressNextYearDayClick(key);
+    cancelPendingYearClick();
+    openDayDialog(key);
+  }, 550);
+}
+
+function cancelYearDayLongPress() {
+  window.clearTimeout(state.longPressTimeout);
+  state.longPressTimeout = null;
+  state.longPressStart = null;
+}
+
 function renderYearCalendar() {
   elements.yearCalendar.replaceChildren();
   const year = state.currentDate.getFullYear();
@@ -757,13 +836,26 @@ function renderYearCalendar() {
       button.classList.toggle("is-selected", state.selectedDates.has(key) && key !== dateKey(state.currentDate));
       button.classList.toggle("is-focused", key === dateKey(state.currentDate));
       button.title = `${formatDate(date, state.data.language)} — ${dayType(date, record, summary, holidayMap)}`;
-      button.addEventListener("click", (event) => selectDate(key, event));
-      button.addEventListener("dblclick", () => {
-        state.currentDate = date;
-        state.selectedDates = new Set([key]);
-        state.viewMode = "month";
+      button.addEventListener("click", (event) => handleYearDayClick(key, event));
+      button.addEventListener("pointerdown", (event) => startYearDayLongPress(key, event));
+      button.addEventListener("pointerup", cancelYearDayLongPress);
+      button.addEventListener("pointercancel", cancelYearDayLongPress);
+      button.addEventListener("pointerleave", cancelYearDayLongPress);
+      button.addEventListener("pointermove", (event) => {
+        const start = state.longPressStart;
+        if (!start || start.pointerId !== event.pointerId) return;
+        if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 10) {
+          cancelYearDayLongPress();
+        }
+      });
+      button.addEventListener("contextmenu", (event) => {
+        event.preventDefault();
+        if (state.longPressTriggered) return;
+        cancelYearDayLongPress();
+        cancelPendingYearClick();
+        state.longPressTriggered = true;
+        suppressNextYearDayClick(key);
         openDayDialog(key);
-        renderAll();
       });
       grid.append(button);
     }
@@ -1251,19 +1343,15 @@ function goToToday() {
 }
 
 function changeView(viewMode) {
-  state.viewMode = viewMode;
+  state.viewMode = viewMode === "month" && window.matchMedia("(max-width: 760px)").matches
+    ? "week"
+    : viewMode;
   renderAll();
 }
 
 function changeTab(tab) {
   state.activeTab = tab;
   renderAll();
-}
-
-async function reloadData() {
-  if (!state.file) throw new Error(t("missingFile"));
-  await readDataFile(state.file);
-  setNotice(t("reloaded"));
 }
 
 async function openSelectedDriveFile() {
@@ -1273,6 +1361,11 @@ async function openSelectedDriveFile() {
   setNotice(t("opened", { name: file.name }));
 }
 
+async function saveToDrive() {
+  await persistData();
+  setNotice(t("saved"));
+}
+
 function downloadData() {
   if (!state.data) return;
   const blob = new Blob([`${JSON.stringify(state.data, null, 2)}\n`], { type: "application/json" });
@@ -1280,8 +1373,11 @@ function downloadData() {
   const anchor = document.createElement("a");
   anchor.href = url;
   anchor.download = state.file?.name || DEFAULT_FILE_NAME;
+  document.body.append(anchor);
   anchor.click();
+  anchor.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setNotice(t("savedLocal"));
 }
 
 async function importData(file) {
@@ -1292,21 +1388,11 @@ async function importData(file) {
   try {
     await persistData();
     renderAll();
-    setNotice(t("imported"));
+    setNotice(t("loadedLocal"));
   } catch (error) {
     state.data = previous;
     throw error;
   }
-}
-
-async function saveAsCopy() {
-  const name = window.prompt(t("saveCopyPrompt"), t("saveCopyDefault"));
-  if (name === null) return;
-  const normalizedName = name.trim();
-  if (!normalizedName) throw new Error("Enter a file name.");
-  await uploadNewDataFile(normalizedName, state.data);
-  renderAll();
-  setNotice(t("saveCopyDone", { name: normalizedName }));
 }
 
 function connect() {
@@ -1351,23 +1437,27 @@ function disconnect() {
 function installEvents() {
   elements.connect.addEventListener("click", connect);
   elements.disconnect.addEventListener("click", disconnect);
-  elements.reload.addEventListener("click", () => runAction(reloadData));
+  elements.saveDrive.addEventListener("click", () => runAction(saveToDrive));
   elements.openDriveFile.addEventListener("click", () => runAction(openSelectedDriveFile));
-  elements.export.addEventListener("click", downloadData);
-  elements.import.addEventListener("click", () => elements.importFile.click());
+  elements.saveLocal.addEventListener("click", downloadData);
+  elements.loadLocal.addEventListener("click", () => elements.importFile.click());
   elements.importFile.addEventListener("change", async () => {
     const file = elements.importFile.files?.[0];
     if (!file) return;
     await runAction(() => importData(file));
     elements.importFile.value = "";
   });
-  elements.saveAs.addEventListener("click", () => runAction(saveAsCopy));
   $("#previousButton").addEventListener("click", () => navigate(-1));
   $("#nextButton").addEventListener("click", () => navigate(1));
   $("#todayButton").addEventListener("click", goToToday);
   for (const button of document.querySelectorAll("[data-view]")) {
     button.addEventListener("click", () => changeView(button.dataset.view));
   }
+  window.addEventListener("resize", () => {
+    if (window.matchMedia("(max-width: 760px)").matches && state.viewMode === "month") {
+      changeView("week");
+    }
+  });
   for (const button of document.querySelectorAll("[data-tab]")) {
     button.addEventListener("click", () => changeTab(button.dataset.tab));
   }

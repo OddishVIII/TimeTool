@@ -27,8 +27,6 @@
     <main class="page">
       <section class="intro">
         <div>
-          <p class="eyebrow" data-i18n="eyebrow">YOUR WORK, AT A GLANCE</p>
-          <h1 data-i18n="headline">A calmer way to track your time.</h1>
           <p class="intro-copy" data-i18n="intro">Your time data stays in your Google Drive. Sign in to open or create your TimeTool file.</p>
         </div>
         <div class="intro-note">
@@ -55,10 +53,9 @@
             <h2 data-i18n="workspaceTitle">Time overview</h2>
           </div>
           <div class="file-actions">
-            <button id="reloadButton" class="button button-light" type="button" data-i18n="reload">Reload</button>
-            <button id="exportButton" class="button button-light" type="button" data-i18n="export">Download JSON</button>
-            <button id="importButton" class="button button-light" type="button" data-i18n="import">Import JSON</button>
-            <button id="saveAsButton" class="button button-light" type="button" data-i18n="saveAs">Save copy to Drive</button>
+            <button id="saveDriveButton" class="button button-light" type="button" data-i18n="saveDrive">Save to Google Drive</button>
+            <button id="loadLocalButton" class="button button-light" type="button" data-i18n="loadLocal">Load local JSON file</button>
+            <button id="saveLocalButton" class="button button-light" type="button" data-i18n="saveLocal">Save local JSON file</button>
             <input id="importFile" type="file" accept="application/json,.json" hidden>
           </div>
         </div>
@@ -69,7 +66,7 @@
           <span id="fileDescription" class="muted"></span>
           <div class="file-open-control">
             <select id="driveFileSelect" aria-label="Drive data file"></select>
-            <button id="openDriveFileButton" class="button button-light" type="button" data-i18n="openDriveFile">Open Drive file</button>
+            <button id="openDriveFileButton" class="button button-light" type="button" data-i18n="loadDrive">Load from Google Drive</button>
           </div>
         </div>
 

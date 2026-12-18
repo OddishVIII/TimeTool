@@ -133,18 +133,21 @@ data anywhere. Version 1 files are upgraded when opened and saved.
 ## Web app setup
 
 The installable web app in `web/` is a responsive companion to the desktop app.
-It is a static site: GitHub Pages hosts the app, while Google Drive stores the
-visible JSON data file. It includes week/month/year views; daily time, target,
+it is a static site: GitHub Pages hosts the app, while Google Drive stores the
+visible JSON data file. It includes week/month/year views on desktop, and week/year
+views on mobile; daily time, target,
 work-factor, and overtime-factor editing; day statuses; multi-day status and
 batch edits; the year calendar; weekly or monthly overtime calculations and
 account history; manual month-end balance adjustments; annual vacation and
 care-leave balances; English and German; and JSON import/export. The same
 versioned JSON format is used by the desktop and web apps.
 
-On phones, the week and month logs use compact day cards, and the year calendar
-uses a single-column layout on narrow screens. The web app can be installed
-from the browser menu as a PWA. Drive revision checks prevent saving over a
-change made by another device without first reloading.
+On phones, the week log uses compact day cards, and the year calendar uses a
+single-column layout on narrow screens. Tap a date in the year view to select
+it, double-click (or double-tap) to open its week, and press and hold to edit
+the day. The web app can be installed from the browser menu as a PWA. Drive
+revision checks prevent saving over a change made by another device; load the
+latest version from Google Drive before saving if a conflict is reported.
 
 To publish it:
 
@@ -163,10 +166,11 @@ To publish it:
 
 The client ID is public configuration, not a password. Do not put a client
 secret, access token, or personal time data in the repository. The web app
-creates a JSON file in Drive and checks its revision before saving. Use
-**Import JSON** to move an existing desktop data file into Drive, **Download
-JSON** for a local backup, **Save copy to Drive** to create another data file,
-or **Open Drive file** to switch between TimeTool files available to the app.
+creates a JSON file in Drive and checks its revision before saving. Use the
+Drive file selector and **Load from Google Drive** to switch files, and
+**Save to Google Drive** to explicitly save the current file (edits also save
+automatically). **Load local JSON file** replaces the current Drive data after
+confirmation; **Save local JSON file** downloads a JSON copy to the device.
 Drive access requires an internet connection.
 
 The current OAuth scope is `drive.file`: the app can list and open files it
