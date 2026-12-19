@@ -148,6 +148,13 @@ it, double-click (or double-tap) to open its week, and press and hold to edit
 the day. The web app can be installed from the browser menu as a PWA. Drive
 revision checks prevent saving over a change made by another device; load the
 latest version from Google Drive before saving if a conflict is reported.
+The **Auto-save changes** option is enabled by default and saves edits to the
+selected Drive file. Turn it off to stage changes locally and use **Save to
+Google Drive** when ready. Saving from the day-edit dialog always saves
+immediately and closes the dialog after the save completes. On desktop, start,
+end, and break values in week/month rows are directly editable; double-click a
+date to open the full edit dialog. On mobile, use the **Edit** button; day cards
+use a compact layout.
 
 To publish it:
 
@@ -168,10 +175,11 @@ The client ID is public configuration, not a password. Do not put a client
 secret, access token, or personal time data in the repository. The web app
 creates a JSON file in Drive and checks its revision before saving. Use the
 Drive file selector and **Load from Google Drive** to switch files, and
-**Save to Google Drive** to explicitly save the current file (edits also save
-automatically). **Load local JSON file** replaces the current Drive data after
-confirmation; **Save local JSON file** downloads a JSON copy to the device.
-Drive access requires an internet connection.
+**Save to Google Drive** to explicitly save the current file. When auto-save is
+disabled, pending inline changes can be saved with that button. **Load local
+JSON file** replaces the current Drive data after confirmation; **Save local
+JSON file** downloads a JSON copy to the device. Drive access requires an
+internet connection.
 
 The current OAuth scope is `drive.file`: the app can list and open files it
 created, but it does not browse a user's whole Drive. Each Google account gets

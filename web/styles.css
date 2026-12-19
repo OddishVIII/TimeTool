@@ -194,6 +194,8 @@ h1 {
 .file-dot { width: 8px; height: 8px; border-radius: 50%; background: #41a078; }
 .muted { color: var(--muted); font-size: 12px; line-height: 1.5; }
 .file-strip .muted { margin-left: auto; }
+.auto-save-control { display: flex; flex: 0 0 auto; align-items: center; gap: 6px; color: #667875; font-size: 11px; }
+.auto-save-control input { width: 15px; min-height: 15px; margin: 0; accent-color: var(--teal); }
 .file-open-control { display: flex; align-items: center; gap: 6px; margin-left: auto; }
 .file-open-control select { min-width: 150px; min-height: 34px; padding-block: 5px; font-size: 11px; }
 .file-open-control .button { min-height: 34px; }
@@ -265,7 +267,7 @@ h1 {
 .day-row.status-missed { border-left-color: #c95d53; background: #fff8f7; }
 .day-row.status-holiday { border-left-color: #d8aa55; }
 .day-row.status-weekend { border-left-color: #cbd2d0; }
-.select-day { width: 16px; height: 16px; accent-color: var(--teal); }
+.select-day { width: 16px; height: 16px; min-height: 16px; accent-color: var(--teal); }
 .date-button { display: flex; flex-direction: column; align-items: flex-start; padding: 2px 0; border: 0; background: transparent; color: var(--ink); text-align: left; }
 .date-button strong { font-size: 12px; }
 .date-button span, .day-label { color: var(--muted); font-size: 10px; }
@@ -274,9 +276,15 @@ h1 {
 .day-value { min-width: 0; }
 .day-value span { display: block; margin-bottom: 3px; color: #8a9794; font-size: 9px; }
 .day-value strong { display: block; overflow: hidden; color: #334845; font-size: 11px; font-variant-numeric: tabular-nums; text-overflow: ellipsis; }
+.day-inline-value { display: block; width: 100%; overflow: hidden; padding: 0; border: 0; background: transparent; color: #334845; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.day-inline-value:hover { color: var(--teal); text-decoration: underline; }
+.day-inline-input { min-height: 25px; padding: 2px 3px; font-size: 11px; }
 .day-value.positive strong { color: #237258; }
 .day-value.negative strong { color: #a4483e; }
 .day-edit { min-width: 48px; padding: 0 8px; }
+.day-row { grid-template-columns: 28px minmax(125px, 1fr) minmax(100px, 0.8fr) minmax(0, 7fr); }
+.day-metrics { grid-template-columns: repeat(9, minmax(42px, 1fr)); }
+.day-edit { display: none; }
 .year-calendar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .year-month { padding: 12px; }
 .year-month h3 { margin: 0 0 10px; font-size: 13px; }
@@ -375,8 +383,8 @@ input:focus, select:focus { border-color: #6ba293; box-shadow: 0 0 0 3px #226b62
 .spacer { flex: 1; }
 
 @media (max-width: 1000px) {
-  .day-row { grid-template-columns: 24px minmax(110px, 1fr) minmax(86px, .8fr) minmax(0, 4fr) 48px; gap: 5px; padding-inline: 7px; }
-  .day-metrics { grid-template-columns: repeat(6, minmax(46px, 1fr)); gap: 4px; }
+  .day-row { grid-template-columns: 24px minmax(110px, 1fr) minmax(86px, .8fr) minmax(0, 7fr); gap: 5px; padding-inline: 7px; }
+  .day-metrics { grid-template-columns: repeat(9, minmax(35px, 1fr)); gap: 4px; }
   .day-value span { font-size: 8px; }
   .day-value strong { font-size: 10px; }
 }
@@ -392,6 +400,7 @@ input:focus, select:focus { border-color: #6ba293; box-shadow: 0 0 0 3px #226b62
   .file-actions .button { flex: 1 1 auto; }
   .file-strip { flex-wrap: wrap; padding: 8px 10px; }
   .file-strip .muted { width: 100%; margin-left: 16px; }
+  .auto-save-control { margin-left: 16px; }
   .file-open-control { width: 100%; margin-left: 16px; }
   .file-open-control select { min-width: 0; flex: 1; }
   .tab-button { flex: 1; padding-inline: 6px; font-size: 11px; }
@@ -413,16 +422,22 @@ input:focus, select:focus { border-color: #6ba293; box-shadow: 0 0 0 3px #226b62
   .summary-card { padding: 11px; }
   .summary-card strong { font-size: 17px; }
   .day-row {
-    grid-template-columns: 22px minmax(0, 1fr) auto;
+    grid-template-columns: 22px minmax(85px, 1fr) minmax(0, 1fr) auto;
     gap: 7px;
     min-height: 0;
     padding: 10px;
   }
-  .day-row > .day-label { grid-column: 2; grid-row: 2; }
-  .day-row > .day-metrics { grid-column: 1 / -1; grid-row: 3; grid-template-columns: repeat(4, minmax(0, 1fr)); padding-top: 7px; border-top: 1px solid #edf0ee; }
-  .day-row > .day-edit { grid-column: 3; grid-row: 1 / span 2; }
-  .day-metrics .metric-weighted,
-  .day-metrics .metric-overtime { display: none; }
+  .date-button { flex-direction: row; gap: 6px; white-space: nowrap; }
+  .date-button span { display: none; }
+  .day-row > .day-label { grid-column: 3; grid-row: 1; }
+  .day-row > .day-metrics { grid-column: 1 / -1; grid-row: 2; grid-template-columns: repeat(2, minmax(0, 1fr)); padding-top: 7px; border-top: 1px solid #edf0ee; }
+  .day-row > .day-edit { grid-column: 4; grid-row: 1; display: block; min-height: 28px; }
+  .day-metrics .metric-entry { display: none; }
+  .day-metrics .day-value:not(.metric-entry) { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: baseline; gap: 4px; }
+  .day-metrics .day-value:not(.metric-entry) span { margin: 0; white-space: nowrap; }
+  .day-metrics .day-value:not(.metric-entry) strong { text-align: right; }
+  .day-metrics .day-value:not(.metric-entry).metric-weighted,
+  .day-metrics .day-value:not(.metric-entry).metric-overtime { display: none; }
   .year-calendar { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
   .year-month { padding: 8px; }
   .month-grid { gap: 2px; }

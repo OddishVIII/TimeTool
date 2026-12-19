@@ -64,6 +64,10 @@
           <span class="file-dot" aria-hidden="true"></span>
           <span id="fileName">TimeTool data.json</span>
           <span id="fileDescription" class="muted"></span>
+          <label class="auto-save-control" for="autoSaveEnabled">
+            <input id="autoSaveEnabled" type="checkbox" checked>
+            <span data-i18n="autoSave">Auto-save changes</span>
+          </label>
           <div class="file-open-control">
             <select id="driveFileSelect" aria-label="Drive data file"></select>
             <button id="openDriveFileButton" class="button button-light" type="button" data-i18n="loadDrive">Load from Google Drive</button>
@@ -228,7 +232,7 @@
       </section>
 
       <dialog id="dayDialog" class="app-dialog">
-        <form id="dayEditForm" method="dialog">
+        <form id="dayEditForm">
           <div class="dialog-heading">
             <div>
               <p class="eyebrow" data-i18n="dayEntry">DAY ENTRY</p>
@@ -275,7 +279,7 @@
       </dialog>
 
       <dialog id="batchDialog" class="app-dialog">
-        <form id="batchForm" method="dialog">
+        <form id="batchForm">
           <div class="dialog-heading">
             <div>
               <p class="eyebrow" data-i18n="batchEdit">BATCH EDIT</p>
@@ -308,7 +312,7 @@
       </dialog>
 
       <dialog id="balanceDialog" class="app-dialog">
-        <form id="balanceForm" method="dialog">
+        <form id="balanceForm">
           <div class="dialog-heading">
             <div>
               <p class="eyebrow" data-i18n="manualAdjustment">MANUAL MONTH-END ADJUSTMENT</p>
