@@ -14,6 +14,7 @@ import {
   mondayOf,
   monthEnd,
   monthStart,
+  normalizeClockInput,
   normalizeData,
   parseDuration,
   periodSummariesForMonth,
@@ -25,6 +26,7 @@ const UPLOAD_API = "https://www.googleapis.com/upload/drive/v3";
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 const DEFAULT_FILE_NAME = "TimeTool data.json";
 const AUTO_SAVE_KEY = "timetool.autoSave";
+const LAST_FILE_ID_KEY = "timetool.lastFileId";
 
 const TEXT = {
   en: {
@@ -62,6 +64,10 @@ const TEXT = {
     start: "Start", end: "End", breakMinutes: "Break (minutes)", dayType: "Day type",
     targetOverride: "Target override (H:MM or hours)", workFactor: "Work factor",
     overtimeFactor: "Overtime factor", clearDay: "Clear day", cancel: "Cancel",
+    editHelp: "Times use 24-hour HH:MM (00:00–24:00); a bare hour such as 08 means 08:00, and later times are capped at 24:00. Enter accepts inline edits; leaving the field saves them. Use Edit for target and factor overrides; calculated figures are read-only.",
+    editDayHint: "Edit day type, target, factors, and work times.",
+    yearHelp: "Double-click a date to edit it; press and hold to open it in the week view.",
+    mergeSaved: "Saved. Changes from Drive were merged; your current edits take precedence for overlapping fields.",
     save: "Save", dayEntry: "DAY ENTRY", editSelected: "Edit selected days",
     field: "Field", value: "Value", manualAdjustment: "MANUAL MONTH-END ADJUSTMENT",
     closingBalance: "Closing balance (H:MM; negative allowed)", footer: "Install from your browser menu to use it like an app.",
@@ -123,6 +129,10 @@ const TEXT = {
     start: "Beginn", end: "Ende", breakMinutes: "Pause (Minuten)", dayType: "Tagestyp",
     targetOverride: "Soll überschreiben (H:MM oder Stunden)", workFactor: "Arbeitsfaktor",
     overtimeFactor: "ÜS-Faktor", clearDay: "Tag leeren", cancel: "Abbrechen",
+    editHelp: "Zeiten im 24-Stunden-Format HH:MM (00:00–24:00); eine einzelne Stunde wie 08 wird zu 08:00, spätere Zeiten auf 24:00 begrenzt. Eingabe übernimmt Inline-Änderungen; beim Verlassen des Feldes werden sie gespeichert. Über Bearbeiten erreichen Sie Soll- und Faktoränderungen; berechnete Werte sind reine Anzeigen.",
+    editDayHint: "Tagestyp, Soll, Faktoren und Arbeitszeiten bearbeiten.",
+    yearHelp: "Doppelklick öffnet die Bearbeitung; Gedrückthalten öffnet den Tag in der Wochenansicht.",
+    mergeSaved: "Gespeichert. Änderungen aus Drive wurden übernommen; bei gleichen Feldern gilt Ihre aktuelle Änderung.",
     save: "Speichern", dayEntry: "TAGESEINTRAG", editSelected: "Ausgewählte Tage bearbeiten",
     field: "Feld", value: "Wert", manualAdjustment: "MANUELLE MONATSÄNDERUNG",
     closingBalance: "Monatsendstand (H:MM; Minus möglich)", footer: "Über das Browsermenü wie eine App installieren.",
@@ -157,7 +167,8 @@ const ERROR_TEXT = {
     ["Time must use 24-hour HH:MM format.", "Die Zeit muss im 24-Stunden-Format HH:MM angegeben werden."],
     ["Start time must use 24-hour HH:MM format.", "Die Beginnzeit muss im 24-Stunden-Format HH:MM angegeben werden."],
     ["End time must use 24-hour HH:MM format.", "Die Endzeit muss im 24-Stunden-Format HH:MM angegeben werden."],
-    ["End time must not be earlier than start time.", "Die Endzeit darf nicht vor der Beginnzeit liegen."],
+    ["Invalid time entries.", "Ungültige Zeiteinträge."],
+    ["Time must use 24-hour HH:MM format or whole hours.", "Zeit im 24-Stunden-Format HH:MM oder als volle Stunde eingeben."],
     ["Break must be a whole number of minutes.", "Die Pause muss in ganzen Minuten angegeben werden."],
     ["Break must be between 0 and 1440 minutes.", "Die Pause muss zwischen 0 und 1440 Minuten liegen."],
     ["Break cannot be longer than the time between start and end.", "Die Pause darf nicht länger als die Zeit zwischen Beginn und Ende sein."],
@@ -222,6 +233,7 @@ const elements = {
   balanceValue: $("#balanceValue"),
   settingsForm: $("#settingsForm"),
   weekdayInputs: $("#weekdayInputs"),
+  yearHelp: $("#yearHelp"),
   vacationYear: $("#vacationYear"),
   vacationUsage: $("#vacationUsage"),
   careLeaveYear: $("#careLeaveYear"),
@@ -234,9 +246,13 @@ const state = {
   file: null,
   driveFiles: [],
   data: null,
+  baseData: null,
   autoSave: window.localStorage.getItem(AUTO_SAVE_KEY) !== "false",
   dirty: false,
   busy: false,
+  saveRebased: false,
+  saveAttempted: false,
+  lastSaveMerged: false,
   viewMode: "week",
   activeTab: "log",
   currentDate: dateFromKey(localToday()),
@@ -352,17 +368,33 @@ async function listDataFiles() {
   return state.driveFiles;
 }
 
+function rememberLastFile(file) {
+  try {
+    window.localStorage.setItem(LAST_FILE_ID_KEY, file.id);
+  } catch (error) {
+    console.error("Could not remember the last TimeTool Drive file.", error);
+  }
+}
+
 async function findDataFile() {
   const files = await listDataFiles();
-  return files.find((file) => file.name === DEFAULT_FILE_NAME) || files[0] || null;
+  let lastFileId = null;
+  try {
+    lastFileId = window.localStorage.getItem(LAST_FILE_ID_KEY);
+  } catch (error) {
+    console.error("Could not read the last TimeTool Drive file.", error);
+  }
+  return files.find((file) => file.id === lastFileId) || files[0] || null;
 }
 
 async function readDataFile(file) {
   const response = await driveRequest(`${DRIVE_API}/files/${encodeURIComponent(file.id)}?alt=media`);
   const parsed = await response.json();
   state.data = normalizeData(parsed);
+  state.baseData = structuredClone(state.data);
   state.file = file;
   state.dirty = false;
+  rememberLastFile(file);
   renderAll();
 }
 
@@ -372,6 +404,9 @@ async function refreshFileVersion() {
     `${DRIVE_API}/files/${encodeURIComponent(state.file.id)}?fields=${fields}`,
   );
   state.file = await response.json();
+  state.driveFiles = state.driveFiles.map((file) => (
+    file.id === state.file.id ? state.file : file
+  ));
 }
 
 async function uploadNewDataFile(name, data) {
@@ -386,6 +421,7 @@ async function uploadNewDataFile(name, data) {
   const file = await createResponse.json();
   const previousFile = state.file;
   const previousData = state.data;
+  const previousBaseData = state.baseData;
   state.file = file;
   state.data = normalizeData(data);
   try {
@@ -396,10 +432,13 @@ async function uploadNewDataFile(name, data) {
     });
     await refreshFileVersion();
     await listDataFiles();
+    state.baseData = structuredClone(state.data);
     state.dirty = false;
+    rememberLastFile(state.file);
   } catch (error) {
     state.file = previousFile;
     state.data = previousData;
+    state.baseData = previousBaseData;
     throw error;
   }
 }
@@ -418,20 +457,108 @@ async function loadOrCreateData() {
   renderAll();
 }
 
-async function persistData() {
+const MISSING_MERGE_VALUE = Symbol("missing");
+
+function isPlainObject(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function mergeValuesEqual(left, right) {
+  if (left === right) return true;
+  if (left === MISSING_MERGE_VALUE || right === MISSING_MERGE_VALUE) return false;
+  if (Array.isArray(left) || Array.isArray(right)) {
+    return Array.isArray(left)
+      && Array.isArray(right)
+      && left.length === right.length
+      && left.every((value, index) => mergeValuesEqual(value, right[index]));
+  }
+  if (!isPlainObject(left) || !isPlainObject(right)) return false;
+  const leftKeys = Object.keys(left);
+  const rightKeys = Object.keys(right);
+  return leftKeys.length === rightKeys.length
+    && leftKeys.every((key) => Object.prototype.hasOwnProperty.call(right, key)
+      && mergeValuesEqual(left[key], right[key]));
+}
+
+function cloneMergeValue(value) {
+  return value === MISSING_MERGE_VALUE ? value : structuredClone(value);
+}
+
+function mergeConcurrentValues(base, local, remote) {
+  if (mergeValuesEqual(local, base)) return cloneMergeValue(remote);
+  if (mergeValuesEqual(remote, base)) return cloneMergeValue(local);
+  if (
+    isPlainObject(local)
+    && isPlainObject(remote)
+    && (base === MISSING_MERGE_VALUE || isPlainObject(base))
+  ) {
+    const merged = {};
+    const keys = new Set([
+      ...(base === MISSING_MERGE_VALUE ? [] : Object.keys(base)),
+      ...Object.keys(local),
+      ...Object.keys(remote),
+    ]);
+    for (const key of keys) {
+      const baseValue = base !== MISSING_MERGE_VALUE
+        && Object.prototype.hasOwnProperty.call(base, key)
+        ? base[key]
+        : MISSING_MERGE_VALUE;
+      const localValue = Object.prototype.hasOwnProperty.call(local, key)
+        ? local[key]
+        : MISSING_MERGE_VALUE;
+      const remoteValue = Object.prototype.hasOwnProperty.call(remote, key)
+        ? remote[key]
+        : MISSING_MERGE_VALUE;
+      const value = mergeConcurrentValues(baseValue, localValue, remoteValue);
+      if (value !== MISSING_MERGE_VALUE) merged[key] = value;
+    }
+    return merged;
+  }
+  return cloneMergeValue(local);
+}
+
+function mergeConcurrentData(base, local, remote) {
+  const merged = mergeConcurrentValues(base, local, remote);
+  if (!isPlainObject(merged)) throw new Error("Could not merge the latest Drive data.");
+  return normalizeData(merged);
+}
+
+async function persistData({ rejectChangedFile = false } = {}) {
   if (!state.file || !state.data) throw new Error("Connect to Google Drive before saving.");
+  state.saveRebased = false;
+  state.saveAttempted = false;
+  state.lastSaveMerged = false;
   const fields = encodeURIComponent("id,name,version,modifiedTime");
-  const latestResponse = await driveRequest(
-    `${DRIVE_API}/files/${encodeURIComponent(state.file.id)}?fields=${fields}`,
-  );
-  const latest = await latestResponse.json();
-  if (String(latest.version) !== String(state.file.version)) throw new Error(t("unsaved"));
-  await driveRequest(`${UPLOAD_API}/files/${encodeURIComponent(state.file.id)}?uploadType=media`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(state.data, null, 2),
-  });
-  await refreshFileVersion();
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const latestResponse = await driveRequest(
+      `${DRIVE_API}/files/${encodeURIComponent(state.file.id)}?fields=${fields}`,
+    );
+    const latest = await latestResponse.json();
+    if (String(latest.version) !== String(state.file.version)) {
+      if (rejectChangedFile) throw new Error(t("unsaved"));
+      const remoteResponse = await driveRequest(
+        `${DRIVE_API}/files/${encodeURIComponent(state.file.id)}?alt=media`,
+      );
+      const remoteData = normalizeData(await remoteResponse.json());
+      state.data = mergeConcurrentData(state.baseData || state.data, state.data, remoteData);
+      state.baseData = remoteData;
+      state.file = latest;
+      state.saveRebased = true;
+      state.dirty = true;
+      continue;
+    }
+    state.saveAttempted = true;
+    await driveRequest(`${UPLOAD_API}/files/${encodeURIComponent(state.file.id)}?uploadType=media`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(state.data, null, 2),
+    });
+    await refreshFileVersion();
+    state.baseData = structuredClone(state.data);
+    state.lastSaveMerged = state.saveRebased;
+    return state.saveRebased;
+  }
+  throw new Error(t("unsaved"));
 }
 
 async function mutateData(mutator, { forceSave = false } = {}) {
@@ -446,8 +573,12 @@ async function mutateData(mutator, { forceSave = false } = {}) {
       await persistData();
       state.dirty = false;
     } catch (error) {
-      state.data = previous;
-      state.dirty = previousDirty;
+      if (state.saveRebased || state.saveAttempted) {
+        state.dirty = true;
+      } else {
+        state.data = previous;
+        state.dirty = previousDirty;
+      }
       renderAll();
       throw error;
     }
@@ -459,13 +590,16 @@ async function mutateData(mutator, { forceSave = false } = {}) {
 
 async function runAction(operation, successMessage = "") {
   if (state.busy) return;
+  state.lastSaveMerged = false;
   setBusy(true);
   try {
     await operation();
-    if (successMessage) setNotice(successMessage);
+    if (state.lastSaveMerged) setNotice(t("mergeSaved"));
+    else if (successMessage) setNotice(successMessage);
   } catch (error) {
     setNotice(translatedError(error), "error");
   } finally {
+    state.lastSaveMerged = false;
     setBusy(false);
     renderAll();
   }
@@ -638,6 +772,45 @@ function editableTimeMetric(key, field, label, value, inputType) {
   return metric;
 }
 
+function createDayTypeSelect(key, date, record, summary, holidayMap) {
+  const select = document.createElement("select");
+  select.className = "day-label day-status-select";
+  select.setAttribute("aria-label", t("dayType"));
+  select.title = t("editDayHint");
+
+  if (!record.day_status) {
+    const currentOption = document.createElement("option");
+    currentOption.value = "current";
+    currentOption.disabled = true;
+    currentOption.textContent = dayType(date, record, summary, holidayMap);
+    select.append(currentOption);
+  }
+
+  const statuses = [
+    ["normal", t("normalWorkday")],
+    ["vacation", t("vacation")],
+    ["care_leave", t("careLeave")],
+    ["sick", t("sick")],
+    ["excluded", t("excluded")],
+  ];
+  for (const [value, label] of statuses) {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = label;
+    select.append(option);
+  }
+  select.value = record.day_status || "current";
+  select.addEventListener("change", () => {
+    const status = select.value === "normal" ? "" : select.value;
+    runAction(() => mutateData((data) => {
+      const updatedRecord = { ...(data.records[key] || {}) };
+      setDayStatus(updatedRecord, status);
+      removeEmptyRecord(data, key, updatedRecord);
+    }));
+  });
+  return select;
+}
+
 function beginInlineEdit(key, field, button, inputType) {
   if (state.busy) return;
   const record = state.data.records[key] || {};
@@ -647,6 +820,7 @@ function beginInlineEdit(key, field, button, inputType) {
   const input = document.createElement("input");
   input.type = inputType;
   input.className = "day-inline-input";
+  if (field === "start" || field === "end") input.inputMode = "text";
   input.value = initialValue;
   input.setAttribute("aria-label", button.getAttribute("aria-label"));
   let cancelled = false;
@@ -705,15 +879,11 @@ function createDayRow(date, summary) {
   dateButton.append(dateStrong, weekday);
   dateButton.addEventListener("click", (event) => selectDate(key, event));
   dateButton.addEventListener("dblclick", () => openDayDialog(key));
-
-  const label = document.createElement("span");
-  label.className = "day-label";
-  label.textContent = dayType(date, record, summary, holidayMap);
-  label.title = label.textContent;
+  const label = createDayTypeSelect(key, date, record, summary, holidayMap);
 
   const metrics = [
-    editableTimeMetric(key, "start", t("start"), record.start || "", "time"),
-    editableTimeMetric(key, "end", t("end"), record.end || "", "time"),
+    editableTimeMetric(key, "start", t("start"), record.start || "", "text"),
+    editableTimeMetric(key, "end", t("end"), record.end || "", "text"),
     editableTimeMetric(
       key,
       "lunch_minutes",
@@ -733,6 +903,8 @@ function createDayRow(date, summary) {
   edit.type = "button";
   edit.className = "button button-light day-edit";
   edit.textContent = t("edit");
+  edit.title = t("editDayHint");
+  edit.setAttribute("aria-label", `${t("edit")} ${formatDate(date, state.data.language)}`);
   edit.addEventListener("click", () => openDayDialog(key));
   const metricGrid = document.createElement("div");
   metricGrid.className = "day-metrics";
@@ -818,12 +990,7 @@ function handleYearDayClick(key, event) {
   }
   if (state.yearClickKey === key) {
     cancelPendingYearClick();
-    state.currentDate = dateFromKey(key);
-    state.selectedDates = new Set([key]);
-    state.selectionAnchor = key;
-    state.multiSelect = false;
-    state.viewMode = "week";
-    renderAll();
+    openYearDayEditor(key);
     return;
   }
   if (state.yearClickTimeout) {
@@ -846,6 +1013,27 @@ function handleYearDayClick(key, event) {
   }, 250);
 }
 
+function selectYearDate(key) {
+  state.currentDate = dateFromKey(key);
+  state.selectedDates = new Set([key]);
+  state.selectionAnchor = key;
+  state.multiSelect = false;
+}
+
+function openYearDayEditor(key) {
+  if (elements.dayDialog.open && state.editingDate === key) return;
+  cancelPendingYearClick();
+  selectYearDate(key);
+  renderAll();
+  openDayDialog(key);
+}
+
+function openYearDayWeek(key) {
+  selectYearDate(key);
+  state.viewMode = "week";
+  renderAll();
+}
+
 function startYearDayLongPress(key, event) {
   if (!event.isPrimary || event.button !== 0) return;
   state.longPressStart = {
@@ -860,7 +1048,7 @@ function startYearDayLongPress(key, event) {
     state.longPressTriggered = true;
     suppressNextYearDayClick(key);
     cancelPendingYearClick();
-    openDayDialog(key);
+    openYearDayWeek(key);
   }, 550);
 }
 
@@ -920,6 +1108,7 @@ function renderYearCalendar() {
       button.classList.toggle("is-focused", key === dateKey(state.currentDate));
       button.title = `${formatDate(date, state.data.language)} — ${dayType(date, record, summary, holidayMap)}`;
       button.addEventListener("click", (event) => handleYearDayClick(key, event));
+      button.addEventListener("dblclick", () => openYearDayEditor(key));
       button.addEventListener("pointerdown", (event) => startYearDayLongPress(key, event));
       button.addEventListener("pointerup", cancelYearDayLongPress);
       button.addEventListener("pointercancel", cancelYearDayLongPress);
@@ -946,6 +1135,7 @@ function renderYearCalendar() {
     elements.yearCalendar.append(card);
   }
   elements.yearCalendar.hidden = state.viewMode !== "year";
+  elements.yearHelp.hidden = state.viewMode !== "year";
 }
 
 function renderLog() {
@@ -1177,14 +1367,21 @@ function openDayDialog(key) {
   elements.dayDialog.showModal();
 }
 
+function normalizeClockField(event) {
+  const input = event.currentTarget;
+  if (!input.value.trim()) return;
+  try {
+    input.value = normalizeClockInput(input.value);
+  } catch (error) {
+    setNotice(translatedError(error), "error");
+  }
+}
+
 function applyCellValue(data, record, field, rawValue) {
   const value = String(rawValue).trim();
   if (field === "start" || field === "end") {
-    if (value) {
-      const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value);
-      if (!match) throw new Error("Time must use 24-hour HH:MM format.");
-    }
-    if (value) record[field] = value;
+    const normalized = normalizeClockInput(value);
+    if (normalized) record[field] = normalized;
     else delete record[field];
     if (record.start && record.end) recordWorkedMinutes(record, data.default_lunch_minutes);
     return;
@@ -1475,12 +1672,13 @@ async function importData(file) {
   const previous = state.data;
   state.data = imported;
   try {
-    await persistData();
+    await persistData({ rejectChangedFile: true });
     state.dirty = false;
     renderAll();
     setNotice(t("loadedLocal"));
   } catch (error) {
-    state.data = previous;
+    if (state.saveAttempted || state.saveRebased) state.dirty = true;
+    else state.data = previous;
     throw error;
   }
 }
@@ -1519,6 +1717,7 @@ function disconnect() {
   state.accessToken = null;
   state.file = null;
   state.data = null;
+  state.baseData = null;
   state.dirty = false;
   state.selectedDates = new Set([localToday()]);
   setConnected(false);
@@ -1580,6 +1779,8 @@ function installEvents() {
     event.preventDefault();
     runAction(saveDayDialog);
   });
+  $("#editStart").addEventListener("blur", normalizeClockField);
+  $("#editEnd").addEventListener("blur", normalizeClockField);
   $("#clearDayButton").addEventListener("click", () => runAction(clearOneDay));
   elements.batchForm.addEventListener("submit", (event) => {
     event.preventDefault();

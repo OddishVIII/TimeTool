@@ -115,8 +115,10 @@
             </div>
           </div>
 
+          <p class="edit-help" data-i18n="editHelp">Tinted values and day type are editable. Use Edit for target and factor overrides; calculated figures are read-only.</p>
           <div id="periodSummary" class="summary-grid"></div>
           <div id="dayList" class="day-list"></div>
+          <p id="yearHelp" class="edit-help" data-i18n="yearHelp" hidden>Double-click a date to edit it; press and hold to open it in the week view.</p>
           <div id="yearCalendar" class="year-calendar" hidden></div>
           <div class="legend card">
             <span><i class="legend-swatch swatch-entry"></i><span data-i18n="entry">Entry</span></span>
@@ -242,10 +244,10 @@
           </div>
           <div class="form-grid">
             <label for="editStart" data-i18n="start">Start
-              <input id="editStart" type="time">
+              <input id="editStart" type="text" placeholder="HH:MM" autocomplete="off">
             </label>
             <label for="editEnd" data-i18n="end">End
-              <input id="editEnd" type="time">
+              <input id="editEnd" type="text" placeholder="HH:MM" autocomplete="off">
             </label>
             <label for="editBreak" data-i18n="breakMinutes">Break (minutes)
               <input id="editBreak" type="number" min="0" max="1440" step="1">

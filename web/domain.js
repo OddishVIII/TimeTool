@@ -114,9 +114,25 @@ export function formatMonth(date, language = "en") {
 
 export function parseClock(value) {
   const text = String(value).trim();
+  if (text === "24:00") return 24 * 60;
   const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(text);
   if (!match) throw new Error("Time must use 24-hour HH:MM format.");
   return Number(match[1]) * 60 + Number(match[2]);
+}
+
+export function normalizeClockInput(value) {
+  const text = String(value).trim();
+  if (!text) return "";
+  const match = /^(\d+)(?::(\d{1,2}))?$/.exec(text);
+  if (!match) throw new Error("Time must use 24-hour HH:MM format or whole hours.");
+
+  const hours = Number(match[1]);
+  const minutes = Number(match[2] || 0);
+  if (minutes > 59) {
+    throw new Error("Time must use 24-hour HH:MM format or whole hours.");
+  }
+  if (hours >= 24) return "24:00";
+  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
 }
 
 export function hoursToMinutes(value) {
@@ -152,7 +168,7 @@ export function formatDuration(minutes, signed = false) {
 export function recordWorkedMinutes(record, defaultLunchMinutes = 0) {
   const start = parseClock(record.start);
   const end = parseClock(record.end);
-  if (end < start) throw new Error("End time must not be earlier than start time.");
+  if (end < start) throw new Error("Invalid time entries.");
   const lunch = record.lunch_minutes == null ? defaultLunchMinutes : record.lunch_minutes;
   if (!Number.isInteger(lunch) || lunch < 0 || lunch > 1440) {
     throw new Error("Break must be a whole number of minutes.");

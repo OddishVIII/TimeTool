@@ -143,18 +143,26 @@ care-leave balances; English and German; and JSON import/export. The same
 versioned JSON format is used by the desktop and web apps.
 
 On phones, the week log uses compact day cards, and the year calendar uses a
-single-column layout on narrow screens. Tap a date in the year view to select
-it, double-click (or double-tap) to open its week, and press and hold to edit
-the day. The web app can be installed from the browser menu as a PWA. Drive
-revision checks prevent saving over a change made by another device; load the
-latest version from Google Drive before saving if a conflict is reported.
-The **Auto-save changes** option is enabled by default and saves edits to the
-selected Drive file. Turn it off to stage changes locally and use **Save to
+single-column layout on narrow screens. In the year view, click or tap a date
+to select it, double-click (or double-tap) to edit it, and press and hold to
+open it in the week view. The web app remembers the last Drive file opened in
+this browser and reopens it after you connect; if it is no longer available,
+the most recently modified file is used. Google Drive's modification time is
+used for this fallback.
+The web app can be installed from the browser menu as a PWA. Concurrent Drive
+changes are merged by field; if the same field changed on both devices, the
+current edit takes precedence. The **Auto-save changes** option is enabled by
+default and saves edits to the selected Drive file.
+Turn it off to stage changes locally and use **Save to
 Google Drive** when ready. Saving from the day-edit dialog always saves
 immediately and closes the dialog after the save completes. On desktop, start,
-end, and break values in week/month rows are directly editable; double-click a
-date to open the full edit dialog. On mobile, use the **Edit** button; day cards
-use a compact layout.
+end, break, and day-type values in week/month rows are directly editable;
+calculated values are display-only. Use **Edit** for target and factor
+overrides. On mobile, use the **Edit** button; day cards use a compact layout.
+Times use 24-hour `HH:MM` from `00:00` through `24:00`. Entering just an hour,
+such as `08`, means `08:00`; times later than `24:00` are capped at `24:00`.
+Inline time edits are accepted with Enter or when leaving the field. An end
+time earlier than its start is reported as an invalid time entry.
 
 To publish it:
 
