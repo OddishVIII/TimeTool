@@ -55,6 +55,7 @@
           <div class="file-actions">
             <button id="newFileButton" class="button button-light" type="button">New file</button>
             <button id="selectFileButton" class="button button-light" type="button">Select existing file</button>
+            <button id="exportExcelButton" class="button button-light" type="button" data-i18n="exportExcel">Export Excel</button>
             <button id="saveProgressButton" class="button button-primary" type="button">Save progress</button>
             <input id="importFile" type="file" accept="application/json,.json" hidden>
           </div>
@@ -346,6 +347,37 @@
         </form>
       </dialog>
 
+      <dialog id="exportDialog" class="app-dialog export-dialog">
+        <form id="exportForm">
+          <div class="dialog-heading">
+            <div>
+              <p class="eyebrow" data-i18n="exportExcel">EXPORT EXCEL</p>
+              <h2 data-i18n="exportExcelTitle">Export time data</h2>
+            </div>
+            <button type="button" class="icon-button" data-close-dialog aria-label="Close">×</button>
+          </div>
+          <div class="export-scope" role="radiogroup" aria-label="Export scope">
+            <label>
+              <input type="radio" name="exportScope" value="month" checked>
+              <span data-i18n="exportMonths">Months</span>
+            </label>
+            <label>
+              <input type="radio" name="exportScope" value="year">
+              <span data-i18n="exportYears">Years</span>
+            </label>
+          </div>
+          <fieldset class="export-options">
+            <legend data-i18n="exportSelectPeriods">Select periods</legend>
+            <div id="exportChoices" class="export-choices"></div>
+          </fieldset>
+          <div class="dialog-footer">
+            <span class="spacer"></span>
+            <button class="button button-light" type="button" data-close-dialog data-i18n="cancel">Cancel</button>
+            <button class="button button-primary" type="submit" data-i18n="exportExcel">Export</button>
+          </div>
+        </form>
+      </dialog>
+
       <dialog id="fileChooserDialog" class="app-dialog file-chooser">
         <div class="dialog-heading">
           <div>
@@ -369,9 +401,10 @@
       <footer class="footer">
         <span>TimeTool</span>
         <span data-i18n="footer">Install from your browser menu to use it like an app.</span>
-        <span class="app-version">Version 1.1.0</span>
+        <span class="app-version">Version 1.2.0</span>
       </footer>
     </main>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script src="./config.js"></script>
     <script type="module" src="./app.js"></script>
   </body>

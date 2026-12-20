@@ -41,6 +41,8 @@ const TEXT = {
     timeLog: "Time log", overtimeAccount: "Overtime account", settings: "Settings",
     today: "Today", week: "Week", month: "Month", year: "Year",
     selectMultiple: "Select multiple", selected: "{count} selected", setStatus: "Set status", date: "Date",
+    exportExcel: "Export Excel", exportExcelTitle: "Export time data", exportMonths: "Months", exportYears: "Years",
+    exportSelectPeriods: "Select periods",
     normalWorkday: "Normal workday", vacation: "Vacation", careLeave: "Care leave",
     sick: "Sick leave", excluded: "Excluded", apply: "Apply", batchEdit: "Batch edit",
     clearSelected: "Clear selected", worked: "Worked", weighted: "Weighted",
@@ -106,6 +108,8 @@ const TEXT = {
     timeLog: "Zeiterfassung", overtimeAccount: "Überstundenkonto", settings: "Einstellungen",
     today: "Heute", week: "Woche", month: "Monat", year: "Jahr",
     selectMultiple: "Mehrere auswählen", selected: "{count} ausgewählt", setStatus: "Status setzen", date: "Datum",
+    exportExcel: "Excel exportieren", exportExcelTitle: "Zeitdaten exportieren", exportMonths: "Monate", exportYears: "Jahre",
+    exportSelectPeriods: "Zeiträume auswählen",
     normalWorkday: "Normaler Arbeitstag", vacation: "Urlaub", careLeave: "Pflegeurlaub",
     sick: "Krankenstand", excluded: "Nicht mitzählen", apply: "Anwenden",
     batchEdit: "Sammelbearbeitung", clearSelected: "Auswahl leeren", worked: "Gearbeitet",
@@ -229,6 +233,10 @@ const elements = {
   applyStatus: $("#applyStatusButton"),
   batchEdit: $("#batchEditButton"),
   clearDays: $("#clearDaysButton"),
+  exportExcel: $("#exportExcelButton"),
+  exportDialog: $("#exportDialog"),
+  exportForm: $("#exportForm"),
+  exportChoices: $("#exportChoices"),
   dayDialog: $("#dayDialog"),
   dayEditForm: $("#dayEditForm"),
   dayDialogTitle: $("#dayDialogTitle"),
@@ -734,6 +742,9 @@ function renderNavigation() {
   elements.selectionCount.textContent = t("selected", { count: getSelection().length });
   elements.multiSelect.classList.toggle("is-selected", state.multiSelect);
   elements.multiSelect.setAttribute("aria-pressed", String(state.multiSelect));
+  const selectMultipleText = state.data.language === "de" ? "Mehrere auswählen" : "Select multiple";
+  const stateText = state.data.language === "de" ? (state.multiSelect ? "AN" : "AUS") : (state.multiSelect ? "ON" : "OFF");
+  elements.multiSelect.textContent = `${selectMultipleText}: ${stateText}`;
 }
 
 function getSelection() {
@@ -1541,6 +1552,139 @@ async function clearSelectedDays() {
   setNotice(t("saved"));
 }
 
+function availableExportPeriods(scope) {
+  const periods = new Set();
+  for (const key of Object.keys(state.data.records)) {
+    const month = key.slice(0, 7);
+    periods.add(scope === "month" ? month : month.slice(0, 4));
+  }
+  for (const key of Object.keys(state.data.month_overrides || {})) {
+    periods.add(scope === "month" ? key.slice(0, 7) : key.slice(0, 4));
+  }
+  const current = dateKey(state.currentDate).slice(0, scope === "month" ? 7 : 4);
+  periods.add(current);
+  return [...periods].sort();
+}
+
+function renderExportChoices() {
+  const scope = elements.exportForm.querySelector('[name="exportScope"]:checked').value;
+  const periods = availableExportPeriods(scope);
+  elements.exportChoices.replaceChildren();
+  for (const period of periods) {
+    const label = document.createElement("label");
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.value = period;
+    checkbox.name = "exportPeriod";
+    checkbox.checked = period === (scope === "month"
+      ? dateKey(state.currentDate).slice(0, 7)
+      : dateKey(state.currentDate).slice(0, 4));
+    const text = document.createElement("span");
+    if (scope === "month") {
+      const [year, month] = period.split("-").map(Number);
+      text.textContent = new Intl.DateTimeFormat(state.data.language === "de" ? "de-AT" : "en-GB", {
+        month: "long",
+        year: "numeric",
+      }).format(new Date(year, month - 1, 1));
+    } else {
+      text.textContent = period;
+    }
+    label.append(checkbox, text);
+    elements.exportChoices.append(label);
+  }
+}
+
+function openExportDialog() {
+  renderExportChoices();
+  elements.exportDialog.showModal();
+}
+
+function statusLabel(status) {
+  if (status === "vacation") return t("vacation");
+  if (status === "care_leave") return t("careLeave");
+  if (status === "sick") return t("sick");
+  if (status === "excluded") return t("excluded");
+  return t("normalWorkday");
+}
+
+function exportTimeData() {
+  if (!window.XLSX) {
+    setNotice("Excel export library could not be loaded.", "error");
+    return;
+  }
+  const scope = elements.exportForm.querySelector('[name="exportScope"]:checked').value;
+  const selected = [...elements.exportChoices.querySelectorAll('[name="exportPeriod"]:checked')].map((input) => input.value);
+  if (!selected.length) {
+    setNotice(state.data.language === "de" ? "Wählen Sie mindestens einen Zeitraum aus." : "Select at least one period.", "warning");
+    return;
+  }
+
+  const ranges = selected.map((period) => scope === "month"
+    ? (() => {
+      const [year, month] = period.split("-").map(Number);
+      return { label: period, first: new Date(year, month - 1, 1, 12), last: new Date(year, month, 0, 12) };
+    })()
+    : (() => {
+      const year = Number(period);
+      return { label: period, first: new Date(year, 0, 1, 12), last: new Date(year, 11, 31, 12) };
+    })());
+
+  const entries = [];
+  const summaries = [];
+  for (const range of ranges) {
+    const daily = dailySummariesForRange(state.data, range.first, range.last);
+    let totalWorked = 0;
+    let totalTarget = 0;
+    let totalDifference = 0;
+    for (let day = range.first; day <= range.last; day = addDays(day, 1)) {
+      const key = dateKey(day);
+      const record = state.data.records[key] || {};
+      const summary = daily[key] || {};
+      const worked = summary.weighted_work_minutes ?? 0;
+      const target = summary.target_minutes ?? 0;
+      const difference = summary.difference_minutes ?? 0;
+      totalWorked += worked;
+      totalTarget += target;
+      totalDifference += difference;
+      entries.push([
+        key,
+        day.toLocaleDateString(state.data.language === "de" ? "de-AT" : "en-GB", { weekday: "long" }),
+        statusLabel(record.day_status),
+        record.start || "",
+        record.end || "",
+        record.lunch_minutes ?? state.data.default_lunch_minutes ?? "",
+        worked,
+        target,
+        difference,
+        record.work_factor ?? "",
+        record.overtime_factor ?? "",
+        record.target_minutes_override ?? "",
+      ]);
+    }
+    summaries.push([range.label, totalWorked, totalTarget, totalDifference]);
+  }
+
+  const workbook = window.XLSX.utils.book_new();
+  const timeSheet = window.XLSX.utils.aoa_to_sheet([
+    ["Date", "Weekday", "Day type", "Start", "End", "Break (minutes)", "Weighted work (minutes)", "Target (minutes)", "Difference (minutes)", "Work factor", "Overtime factor", "Target override (minutes)"],
+    ...entries,
+  ]);
+  timeSheet["!cols"] = [12, 16, 18, 10, 10, 16, 22, 16, 20, 12, 16, 24].map((wch) => ({ wch }));
+  timeSheet["!autofilter"] = { ref: `A1:L${entries.length + 1}` };
+  window.XLSX.utils.book_append_sheet(workbook, timeSheet, "Time entries");
+
+  const summarySheet = window.XLSX.utils.aoa_to_sheet([
+    ["Period", "Weighted work (minutes)", "Target (minutes)", "Difference (minutes)"],
+    ...summaries,
+  ]);
+  summarySheet["!cols"] = [{ wch: 14 }, { wch: 24 }, { wch: 18 }, { wch: 22 }];
+  window.XLSX.utils.book_append_sheet(workbook, summarySheet, "Summary");
+
+  const filename = `TimeTool_${scope}_${selected.join("-")}.xlsx`;
+  window.XLSX.writeFile(workbook, filename);
+  elements.exportDialog.close();
+}
+
 function openBatchDialog() {
   const keys = getSelection();
   if (!keys.length) {
@@ -1965,6 +2109,14 @@ function installEvents() {
   });
   elements.applyStatus.addEventListener("click", () => runAction(applySelectedStatus));
   elements.clearDays.addEventListener("click", () => runAction(clearSelectedDays));
+  elements.exportExcel.addEventListener("click", openExportDialog);
+  elements.exportForm.addEventListener("change", (event) => {
+    if (event.target.name === "exportScope") renderExportChoices();
+  });
+  elements.exportForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    exportTimeData();
+  });
   elements.batchEdit.addEventListener("click", openBatchDialog);
   elements.dayEditForm.addEventListener("submit", (event) => {
     event.preventDefault();

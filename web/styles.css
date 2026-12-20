@@ -250,9 +250,25 @@ h1 {
 .selection-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; }
 .selection-info, .selection-actions { display: flex; align-items: center; gap: 8px; }
 .selection-info strong { color: #596c68; font-size: 11px; }
+#multiSelectButton.is-selected {
+  border-color: #226b62;
+  background: #226b62;
+  color: #fff;
+  box-shadow: 0 0 0 3px #226b6224;
+}
+#multiSelectButton:not(.is-selected) { border-width: 2px; }
 .selection-actions { flex-wrap: wrap; justify-content: flex-end; }
 .compact-field { display: flex; align-items: center; gap: 6px; color: #667875; font-size: 11px; }
 .compact-field select { width: auto; min-width: 135px; }
+
+.export-scope { display: flex; gap: 18px; margin-bottom: 14px; }
+.export-scope label { display: flex; grid-template-columns: none; align-items: center; gap: 7px; }
+.export-scope input { width: auto; min-height: auto; accent-color: var(--teal); }
+.export-options { max-height: 280px; overflow: auto; padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
+.export-options legend { padding: 0 5px; color: #667875; font-size: 11px; font-weight: 650; }
+.export-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
+.export-choices label { display: flex; grid-template-columns: none; align-items: center; gap: 7px; }
+.export-choices input { width: auto; min-height: auto; accent-color: var(--teal); }
 
 .summary-grid { display: grid; min-width: 0; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
 .summary-card { padding: 13px 15px; border: 1px solid var(--line); border-radius: 10px; background: white; }
