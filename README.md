@@ -134,8 +134,8 @@ data anywhere. Version 1 files are upgraded when opened and saved.
 
 The installable web app in `web/` is a responsive companion to the desktop app.
 it is a static site: GitHub Pages hosts the app, while Google Drive stores the
-visible JSON data file. It includes week/month/year views on desktop, and week/year
-views on mobile; daily time, target,
+visible JSON data file. It includes week/month/year views on desktop and mobile;
+daily time, target,
 work-factor, and overtime-factor editing; day statuses; multi-day status and
 batch edits; the year calendar; weekly or monthly overtime calculations and
 account history; manual month-end balance adjustments; annual vacation and
@@ -153,9 +153,9 @@ The web app can be installed from the browser menu as a PWA. Concurrent Drive
 changes are merged by field; if the same field changed on both devices, the
 current edit takes precedence. The **Auto-save changes** option is enabled by
 default and saves edits to the selected Drive file.
-Turn it off to stage changes locally and use **Save to
-Google Drive** when ready. Saving from the day-edit dialog always saves
-immediately and closes the dialog after the save completes. On desktop, start,
+Turn it off to stage changes locally and use **Save progress**
+for the selected file when ready. Saving from the day-edit dialog closes the
+dialog promptly and continues auto-save in the background when enabled. On desktop, start,
 end, break, and day-type values in week/month rows are directly editable;
 calculated values are display-only. Use **Edit** for target and factor
 overrides. On mobile, use the **Edit** button; day cards use a compact layout.
@@ -163,6 +163,13 @@ Times use 24-hour `HH:MM` from `00:00` through `24:00`. Entering just an hour,
 such as `08`, means `08:00`; times later than `24:00` are capped at `24:00`.
 Inline time edits are accepted with Enter or when leaving the field. An end
 time earlier than its start is reported as an invalid time entry.
+
+The web file toolbar provides **New file**, **Select existing file**, and
+**Save progress** actions. New/existing files can be chosen from Google Drive
+or the local device, and the selected file name, storage location, and refresh
+action remain visible in the file strip. Local refresh uses the browser file
+picker because browsers cannot reliably retain write access to arbitrary local
+files.
 
 To publish it:
 

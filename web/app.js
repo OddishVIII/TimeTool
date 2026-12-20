@@ -195,15 +195,23 @@ const elements = {
   setupText: $("#setupText"),
   tracker: $("#tracker"),
   notice: $("#notice"),
-  saveDrive: $("#saveDriveButton"),
-  saveLocal: $("#saveLocalButton"),
-  loadLocal: $("#loadLocalButton"),
+  newFile: $("#newFileButton"),
+  selectFile: $("#selectFileButton"),
+  saveProgress: $("#saveProgressButton"),
+  refreshFile: $("#refreshFileButton"),
   importFile: $("#importFile"),
   fileName: $("#fileName"),
+  fileLocation: $("#fileLocation"),
   fileDescription: $("#fileDescription"),
   autoSave: $("#autoSaveEnabled"),
   driveFileSelect: $("#driveFileSelect"),
   openDriveFile: $("#openDriveFileButton"),
+  fileChooser: $("#fileChooserDialog"),
+  fileChooserTitle: $("#fileChooserTitle"),
+  fileChooserActions: $("#fileChooserActions"),
+  fileChooserCloud: $("#fileChooserCloud"),
+  fileChooserCloudButton: $("#fileChooserCloudButton"),
+  fileChooserLocalButton: $("#fileChooserLocalButton"),
   periodTitle: $("#periodTitle"),
   dayList: $("#dayList"),
   yearCalendar: $("#yearCalendar"),
@@ -269,6 +277,7 @@ const state = {
   longPressTriggered: false,
   suppressYearClickKey: null,
   suppressYearClickTimeout: null,
+  fileChooserMode: "select",
 };
 
 const WEEKDAYS = {
@@ -524,6 +533,12 @@ function mergeConcurrentData(base, local, remote) {
 }
 
 async function persistData({ rejectChangedFile = false } = {}) {
+  if (state.file?.local) {
+    downloadData();
+    state.dirty = false;
+    state.baseData = structuredClone(state.data);
+    return false;
+  }
   if (!state.file || !state.data) throw new Error("Connect to Google Drive before saving.");
   state.saveRebased = false;
   state.saveAttempted = false;
@@ -562,7 +577,7 @@ async function persistData({ rejectChangedFile = false } = {}) {
 }
 
 async function mutateData(mutator, { forceSave = false } = {}) {
-  if (!state.data) throw new Error("Connect to Google Drive before saving.");
+  if (!state.data) throw new Error("Select or create a TimeTool file before editing.");
   const previous = structuredClone(state.data);
   const previousDirty = state.dirty;
   const next = structuredClone(state.data);
@@ -853,7 +868,7 @@ function beginInlineEdit(key, field, button, inputType) {
   });
 }
 
-function createDayRow(date, summary) {
+function createDayRow(date, summary, periodData) {
   const key = dateKey(date);
   const record = state.data.records[key] || {};
   const holidayMap = austrianHolidays(date.getFullYear(), state.data.language);
@@ -896,7 +911,13 @@ function createDayRow(date, summary) {
     dayMetric(t("weighted"), formatDuration(summary.weighted_work_minutes), "metric-weighted"),
     dayMetric(t("difference"), formatDuration(summary.difference_minutes, true), `metric-difference ${summary.difference_minutes < 0 ? "negative" : "positive"}`),
     dayMetric(t("overtime"), formatDuration(summary.overtime_minutes), "metric-overtime"),
-    dayMetric(t("credited"), formatDuration(summary.credited_overtime_minutes), "metric-credited"),
+    dayMetric(
+      t("credited"),
+      isPeriodEndDate(date)
+        ? formatDuration(periodCreditAtDate(periodData, date), periodCreditAtDate(periodData, date) < 0)
+        : formatDuration(0),
+      "metric-credited",
+    ),
   ];
 
   const edit = document.createElement("button");
@@ -913,6 +934,20 @@ function createDayRow(date, summary) {
   return row;
 }
 
+function isPeriodEndDate(date) {
+  if (state.data.overtime_period === "week") return date.getDay() === 0;
+  return date.getDate() === monthEnd(date).getDate();
+}
+
+function periodCreditAtDate(periodData, date) {
+  const periodKey = state.data.overtime_period === "week"
+    ? dateKey(mondayOf(date))
+    : dateKey(monthStart(date));
+  const period = periodData.periods[periodKey];
+  if (!period) return 0;
+  return period.summary.account_adjustment_minutes || 0;
+}
+
 function renderDayList(periodData) {
   elements.dayList.replaceChildren();
   const dates = state.viewMode === "year"
@@ -922,7 +957,7 @@ function renderDayList(periodData) {
     const key = dateKey(date);
     const summary = periodData.dailySummaries[key]
       || dailySummariesForRange(state.data, date, date)[key];
-    elements.dayList.append(createDayRow(date, summary));
+    elements.dayList.append(createDayRow(date, summary, periodData));
   }
   elements.dayList.hidden = state.viewMode === "year";
   if (state.viewMode !== "year" && dates.length === 0) {
@@ -1319,6 +1354,7 @@ function renderAll() {
   }
   setConnected(true);
   elements.fileName.textContent = state.file?.name || DEFAULT_FILE_NAME;
+  elements.fileLocation.textContent = state.file?.local ? "Local" : state.file?.id ? "Google Drive" : "";
   elements.autoSave.checked = state.autoSave;
   elements.fileDescription.textContent = state.dirty
     ? t("unsavedChanges")
@@ -1338,8 +1374,10 @@ function renderAll() {
     option.selected = file.id === state.file?.id;
     elements.driveFileSelect.append(option);
   }
-  elements.driveFileSelect.disabled = state.busy || files.length === 0;
-  elements.openDriveFile.disabled = state.busy || files.length === 0;
+  if (elements.fileChooser.open && elements.fileChooserCloud.hidden === false) {
+    elements.driveFileSelect.disabled = state.busy || files.length === 0;
+    elements.openDriveFile.disabled = state.busy || files.length === 0;
+  }
   elements.logPanel.hidden = state.activeTab !== "log";
   elements.accountPanel.hidden = state.activeTab !== "account";
   elements.settingsPanel.hidden = state.activeTab !== "settings";
@@ -1437,23 +1475,32 @@ function removeEmptyRecord(data, key, record) {
 
 async function saveDayDialog() {
   const key = state.editingDate;
-  await mutateData((data) => {
-    const record = { ...(data.records[key] || {}) };
-    const start = $("#editStart").value;
-    const end = $("#editEnd").value;
-    delete record.start;
-    delete record.end;
-    applyCellValue(data, record, "start", start);
-    applyCellValue(data, record, "end", end);
-    applyCellValue(data, record, "lunch_minutes", $("#editBreak").value);
-    applyCellValue(data, record, "target", $("#editTarget").value);
-    applyCellValue(data, record, "work_factor", $("#editWorkFactor").value);
-    applyCellValue(data, record, "overtime_factor", $("#editOvertimeFactor").value);
-    setDayStatus(record, $("#editStatus").value);
-    removeEmptyRecord(data, key, record);
-  }, { forceSave: true });
+  const autoSaveEnabled = state.autoSave;
+  state.autoSave = false;
+  try {
+    await mutateData((data) => {
+      const record = { ...(data.records[key] || {}) };
+      const start = $("#editStart").value;
+      const end = $("#editEnd").value;
+      delete record.start;
+      delete record.end;
+      applyCellValue(data, record, "start", start);
+      applyCellValue(data, record, "end", end);
+      applyCellValue(data, record, "lunch_minutes", $("#editBreak").value);
+      applyCellValue(data, record, "target", $("#editTarget").value);
+      applyCellValue(data, record, "work_factor", $("#editWorkFactor").value);
+      applyCellValue(data, record, "overtime_factor", $("#editOvertimeFactor").value);
+      setDayStatus(record, $("#editStatus").value);
+      removeEmptyRecord(data, key, record);
+    });
+  } catch (error) {
+    state.autoSave = autoSaveEnabled;
+    throw error;
+  }
+  state.autoSave = autoSaveEnabled;
   elements.dayDialog.close();
-  setNotice(t("saved"));
+  if (autoSaveEnabled) await saveToDrive();
+  else setNotice(t("unsavedChanges"));
 }
 
 async function clearOneDay() {
@@ -1626,9 +1673,7 @@ function goToToday() {
 }
 
 function changeView(viewMode) {
-  state.viewMode = viewMode === "month" && window.matchMedia("(max-width: 760px)").matches
-    ? "week"
-    : viewMode;
+  state.viewMode = viewMode;
   renderAll();
 }
 
@@ -1642,14 +1687,85 @@ async function openSelectedDriveFile() {
   if (!file) throw new Error(t("missingFile"));
   if (state.dirty && !window.confirm(t("discardPending"))) return;
   await readDataFile(file);
+  if (elements.fileChooser.open) elements.fileChooser.close();
   setNotice(t("opened", { name: file.name }));
+}
+
+function openFileChooser(mode) {
+  state.fileChooserMode = mode;
+  elements.fileChooserTitle.textContent = mode === "new" ? "Create new file" : "Select existing file";
+  elements.fileChooserActions.hidden = false;
+  elements.fileChooserCloud.hidden = true;
+  elements.fileChooser.showModal();
+}
+
+async function chooseCloudFiles() {
+  if (!state.accessToken) {
+    elements.fileChooser.close();
+    setNotice("Connect to Google Drive first.", "warning");
+    return;
+  }
+  if (state.fileChooserMode === "new") {
+    const name = window.prompt("New file name", DEFAULT_FILE_NAME);
+    if (!name) return;
+    await runAction(async () => {
+      await uploadNewDataFile(name.trim().toLowerCase().endsWith(".json") ? name.trim() : `${name.trim()}.json`, DEFAULT_DATA);
+      elements.fileChooser.close();
+      setNotice(t("created", { name: state.file.name }));
+    });
+    return;
+  }
+  await listDataFiles();
+  elements.driveFileSelect.replaceChildren();
+  for (const file of state.driveFiles) {
+    const option = document.createElement("option");
+    option.value = file.id;
+    option.textContent = file.name;
+    option.selected = file.id === state.file?.id;
+    elements.driveFileSelect.append(option);
+  }
+  elements.fileChooserActions.hidden = true;
+  elements.fileChooserCloud.hidden = false;
+  elements.driveFileSelect.disabled = state.driveFiles.length === 0;
+  elements.openDriveFile.disabled = state.driveFiles.length === 0;
+}
+
+function chooseLocalFile() {
+  elements.fileChooser.close();
+  elements.importFile.click();
+}
+
+function createLocalFile() {
+  const name = window.prompt("New local file name", DEFAULT_FILE_NAME);
+  if (!name) return;
+  const fileName = name.trim().toLowerCase().endsWith(".json") ? name.trim() : `${name.trim()}.json`;
+  state.file = { name: fileName, local: true };
+  state.data = normalizeData(DEFAULT_DATA);
+  state.baseData = structuredClone(state.data);
+  state.dirty = false;
+  elements.fileChooser.close();
+  downloadData();
+  setNotice(`Created local file “${fileName}”.`);
+  renderAll();
+}
+
+async function refreshSelectedFile() {
+  if (!state.file) return;
+  if (state.file.local) {
+    chooseLocalFile();
+    return;
+  }
+  await runAction(async () => {
+    if (state.dirty && !window.confirm(t("discardPending"))) return;
+    await readDataFile(state.file);
+  });
 }
 
 async function saveToDrive() {
   await persistData();
   state.dirty = false;
   renderAll();
-  setNotice(t("saved"));
+  setNotice(state.file?.local ? t("savedLocal") : t("saved"));
 }
 
 function downloadData() {
@@ -1671,11 +1787,15 @@ async function importData(file) {
   if (!window.confirm(t("importedConfirm"))) return;
   const previous = state.data;
   state.data = imported;
+  state.file = { name: file.name, local: true };
+  state.baseData = structuredClone(imported);
   try {
-    await persistData({ rejectChangedFile: true });
+    if (state.accessToken && state.fileChooserMode === "cloud") {
+      await persistData({ rejectChangedFile: true });
+    }
     state.dirty = false;
     renderAll();
-    setNotice(t("loadedLocal"));
+    setNotice(state.file.local ? `Loaded local file “${file.name}”.` : t("loadedLocal"));
   } catch (error) {
     if (state.saveAttempted || state.saveRebased) state.dirty = true;
     else state.data = previous;
@@ -1728,7 +1848,15 @@ function disconnect() {
 function installEvents() {
   elements.connect.addEventListener("click", connect);
   elements.disconnect.addEventListener("click", disconnect);
-  elements.saveDrive.addEventListener("click", () => runAction(saveToDrive));
+  elements.newFile.addEventListener("click", () => openFileChooser("new"));
+  elements.selectFile.addEventListener("click", () => openFileChooser("select"));
+  elements.saveProgress.addEventListener("click", () => runAction(saveToDrive));
+  elements.refreshFile.addEventListener("click", () => runAction(refreshSelectedFile));
+  elements.fileChooserCloudButton.addEventListener("click", () => runAction(chooseCloudFiles));
+  elements.fileChooserLocalButton.addEventListener("click", () => {
+    if (state.fileChooserMode === "new") createLocalFile();
+    else chooseLocalFile();
+  });
   elements.autoSave.addEventListener("change", () => {
     const enabled = elements.autoSave.checked;
     try {
@@ -1742,8 +1870,6 @@ function installEvents() {
     if (enabled && state.dirty) runAction(saveToDrive);
   });
   elements.openDriveFile.addEventListener("click", () => runAction(openSelectedDriveFile));
-  elements.saveLocal.addEventListener("click", downloadData);
-  elements.loadLocal.addEventListener("click", () => elements.importFile.click());
   elements.importFile.addEventListener("change", async () => {
     const file = elements.importFile.files?.[0];
     if (!file) return;
@@ -1757,9 +1883,7 @@ function installEvents() {
     button.addEventListener("click", () => changeView(button.dataset.view));
   }
   window.addEventListener("resize", () => {
-    if (window.matchMedia("(max-width: 760px)").matches && state.viewMode === "month") {
-      changeView("week");
-    }
+    renderAll();
   });
   for (const button of document.querySelectorAll("[data-tab]")) {
     button.addEventListener("click", () => changeTab(button.dataset.tab));

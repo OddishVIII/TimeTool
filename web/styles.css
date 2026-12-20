@@ -191,6 +191,18 @@ h1 {
   background: rgba(255, 255, 255, 0.72);
   font-size: 12px;
 }
+.selected-file-label { color: var(--muted); }
+.file-location {
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #edf5f1;
+  color: #55716a;
+  font-size: 10px;
+}
+.refresh-button { min-width: 30px; min-height: 30px; padding: 0; }
+.file-chooser-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+.file-chooser label { display: grid; gap: 7px; }
+.file-chooser #openDriveFileButton { margin-top: 10px; }
 .file-dot { width: 8px; height: 8px; border-radius: 50%; background: #41a078; }
 .muted { color: var(--muted); font-size: 12px; line-height: 1.5; }
 .file-strip .muted { margin-left: auto; }
@@ -424,7 +436,6 @@ input:focus, select:focus { border-color: #6ba293; box-shadow: 0 0 0 3px #226b62
   #nextButton { grid-column: 3; grid-row: 2; }
   .view-switch { grid-column: 1 / -1; justify-self: center; grid-row: 3; }
   .view-switch button { min-width: 70px; }
-  .view-switch [data-view="month"] { display: none; }
   .selection-toolbar { align-items: stretch; flex-direction: column; }
   .selection-info { justify-content: space-between; }
   .selection-actions { display: grid; grid-template-columns: 1fr 1fr; justify-content: stretch; }
@@ -440,8 +451,8 @@ input:focus, select:focus { border-color: #6ba293; box-shadow: 0 0 0 3px #226b62
     min-height: 0;
     padding: 10px;
   }
-  .date-button { flex-direction: row; gap: 6px; white-space: nowrap; }
-  .date-button span { display: none; }
+  .date-button { flex-direction: column; align-items: flex-start; gap: 2px; white-space: normal; }
+  .date-button span { display: block; }
   .day-row > .day-label { grid-column: 3; grid-row: 1; }
   .day-row > .day-metrics { grid-column: 1 / -1; grid-row: 2; grid-template-columns: repeat(2, minmax(0, 1fr)); padding-top: 7px; border-top: 1px solid #edf0ee; }
   .day-row > .day-edit { grid-column: 4; grid-row: 1; display: block; min-height: 28px; }

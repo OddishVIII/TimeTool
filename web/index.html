@@ -53,25 +53,24 @@
             <h2 data-i18n="workspaceTitle">Time overview</h2>
           </div>
           <div class="file-actions">
-            <button id="saveDriveButton" class="button button-light" type="button" data-i18n="saveDrive">Save to Google Drive</button>
-            <button id="loadLocalButton" class="button button-light" type="button" data-i18n="loadLocal">Load local JSON file</button>
-            <button id="saveLocalButton" class="button button-light" type="button" data-i18n="saveLocal">Save local JSON file</button>
+            <button id="newFileButton" class="button button-light" type="button">New file</button>
+            <button id="selectFileButton" class="button button-light" type="button">Select existing file</button>
+            <button id="saveProgressButton" class="button button-primary" type="button">Save progress</button>
             <input id="importFile" type="file" accept="application/json,.json" hidden>
           </div>
         </div>
 
         <div class="file-strip">
           <span class="file-dot" aria-hidden="true"></span>
-          <span id="fileName">TimeTool data.json</span>
+          <span class="selected-file-label">Selected file:</span>
+          <strong id="fileName">TimeTool data.json</strong>
+          <span id="fileLocation" class="file-location"></span>
+          <button id="refreshFileButton" class="icon-button refresh-button" type="button" title="Refresh selected file" aria-label="Refresh selected file">↻</button>
           <span id="fileDescription" class="muted"></span>
           <label class="auto-save-control" for="autoSaveEnabled">
             <input id="autoSaveEnabled" type="checkbox" checked>
             <span data-i18n="autoSave">Auto-save changes</span>
           </label>
-          <div class="file-open-control">
-            <select id="driveFileSelect" aria-label="Drive data file"></select>
-            <button id="openDriveFileButton" class="button button-light" type="button" data-i18n="loadDrive">Load from Google Drive</button>
-          </div>
         </div>
 
         <nav class="tabs" aria-label="TimeTool sections">
@@ -331,6 +330,26 @@
             <button class="button button-primary" type="submit" data-i18n="save">Save</button>
           </div>
         </form>
+      </dialog>
+
+      <dialog id="fileChooserDialog" class="app-dialog file-chooser">
+        <div class="dialog-heading">
+          <div>
+            <p class="eyebrow">TIME TOOL FILE</p>
+            <h2 id="fileChooserTitle">Select file</h2>
+          </div>
+          <button type="button" class="icon-button" data-close-dialog aria-label="Close">×</button>
+        </div>
+        <div id="fileChooserCloud" hidden>
+          <label for="driveFileSelect">Google Drive file
+            <select id="driveFileSelect"></select>
+          </label>
+          <button id="openDriveFileButton" class="button button-primary" type="button">Open selected Drive file</button>
+        </div>
+        <div id="fileChooserActions" class="file-chooser-actions">
+          <button id="fileChooserCloudButton" class="button button-light" type="button">Google Drive</button>
+          <button id="fileChooserLocalButton" class="button button-light" type="button">Local file</button>
+        </div>
       </dialog>
 
       <footer class="footer">
