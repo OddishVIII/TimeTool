@@ -1548,18 +1548,49 @@ function openBatchDialog() {
     return;
   }
   elements.batchCount.textContent = t("selected", { count: keys.length });
-  $("#batchValue").value = "";
+
+  const fields = [
+    ["batchStart", "start", (record) => record.start || ""],
+    ["batchEnd", "end", (record) => record.end || ""],
+    ["batchBreak", "lunch_minutes", (record) => record.lunch_minutes ?? ""],
+    ["batchStatus", "day_status", (record) => record.day_status || ""],
+    ["batchTarget", "target_minutes_override", (record) => record.target_minutes_override == null
+      ? ""
+      : formatDuration(record.target_minutes_override)],
+    ["batchWorkFactor", "work_factor", (record) => record.work_factor ?? ""],
+    ["batchOvertimeFactor", "overtime_factor", (record) => record.overtime_factor ?? ""],
+  ];
+
+  for (const [id, , getValue] of fields) {
+    const input = $(`#${id}`);
+    input.dataset.batchTouched = "false";
+    const values = keys.map((key) => String(getValue(state.data.records[key] || {})));
+    const mixed = new Set(values).size > 1;
+    input.value = mixed ? "" : values[0];
+    input.classList.toggle("is-mixed", mixed);
+    input.closest("label")?.classList.toggle("is-mixed", mixed);
+  }
   elements.batchDialog.showModal();
 }
 
 async function saveBatchEdit() {
-  const field = $("#batchField").value;
-  const value = $("#batchValue").value;
   const keys = getSelection();
   await mutateData((data) => {
     for (const key of keys) {
       const record = { ...(data.records[key] || {}) };
-      applyCellValue(data, record, field, value);
+      if ($("#batchStart").dataset.batchTouched === "true") {
+        delete record.start;
+        applyCellValue(data, record, "start", $("#batchStart").value);
+      }
+      if ($("#batchEnd").dataset.batchTouched === "true") {
+        delete record.end;
+        applyCellValue(data, record, "end", $("#batchEnd").value);
+      }
+      if ($("#batchBreak").dataset.batchTouched === "true") applyCellValue(data, record, "lunch_minutes", $("#batchBreak").value);
+      if ($("#batchTarget").dataset.batchTouched === "true") applyCellValue(data, record, "target", $("#batchTarget").value);
+      if ($("#batchWorkFactor").dataset.batchTouched === "true") applyCellValue(data, record, "work_factor", $("#batchWorkFactor").value);
+      if ($("#batchOvertimeFactor").dataset.batchTouched === "true") applyCellValue(data, record, "overtime_factor", $("#batchOvertimeFactor").value);
+      if ($("#batchStatus").dataset.batchTouched === "true") setDayStatus(record, $("#batchStatus").value);
       removeEmptyRecord(data, key, record);
     }
   }, { forceSave: true });
@@ -1943,6 +1974,14 @@ function installEvents() {
     event.preventDefault();
     runAction(saveBatchEdit);
   });
+  elements.batchForm.addEventListener("input", (event) => {
+    if (event.target.matches("input, select")) event.target.dataset.batchTouched = "true";
+  });
+  elements.batchForm.addEventListener("change", (event) => {
+    if (event.target.matches("input, select")) event.target.dataset.batchTouched = "true";
+  });
+  $("#batchStart").addEventListener("blur", normalizeClockField);
+  $("#batchEnd").addEventListener("blur", normalizeClockField);
   elements.balanceForm.addEventListener("submit", (event) => {
     event.preventDefault();
     runAction(saveBalance);

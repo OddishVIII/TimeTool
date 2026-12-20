@@ -382,6 +382,17 @@ input, select {
   font-size: 13px;
 }
 input:focus, select:focus { border-color: #6ba293; box-shadow: 0 0 0 3px #226b6217; }
+label.is-mixed input, label.is-mixed select,
+input.is-mixed, select.is-mixed {
+  background: #fff8d8;
+  border-color: #eadb91;
+}
+label.is-mixed input:focus, label.is-mixed select:focus,
+input.is-mixed:focus, select.is-mixed:focus {
+  background: #fff8d8;
+  border-color: #d7c66f;
+  box-shadow: 0 0 0 3px #eadb9138;
+}
 .check-field { display: flex; align-items: center; gap: 8px; align-self: end; min-height: 38px; }
 .check-field input { width: 16px; min-height: 16px; margin: 0; accent-color: var(--teal); }
 .check-field span { font-size: 11px; }
