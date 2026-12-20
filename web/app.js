@@ -534,7 +534,7 @@ function mergeConcurrentData(base, local, remote) {
 
 async function persistData({ rejectChangedFile = false } = {}) {
   if (state.file?.local) {
-    downloadData();
+    await downloadData();
     state.dirty = false;
     state.baseData = structuredClone(state.data);
     return false;
@@ -911,14 +911,15 @@ function createDayRow(date, summary, periodData) {
     dayMetric(t("weighted"), formatDuration(summary.weighted_work_minutes), "metric-weighted"),
     dayMetric(t("difference"), formatDuration(summary.difference_minutes, true), `metric-difference ${summary.difference_minutes < 0 ? "negative" : "positive"}`),
     dayMetric(t("overtime"), formatDuration(summary.overtime_minutes), "metric-overtime"),
-    dayMetric(
-      t("credited"),
-      isPeriodEndDate(date)
-        ? formatDuration(periodCreditAtDate(periodData, date), periodCreditAtDate(periodData, date) < 0)
-        : formatDuration(0),
-      "metric-credited",
-    ),
   ];
+  if (isPeriodEndDate(date)) {
+    const periodCredit = periodCreditAtDate(periodData, date);
+    metrics.push(dayMetric(
+      t("credited"),
+      formatDuration(periodCredit, periodCredit < 0),
+      "metric-credited",
+    ));
+  }
 
   const edit = document.createElement("button");
   edit.type = "button";
@@ -1708,11 +1709,12 @@ async function chooseCloudFiles() {
   if (state.fileChooserMode === "new") {
     const name = window.prompt("New file name", DEFAULT_FILE_NAME);
     if (!name) return;
-    await runAction(async () => {
-      await uploadNewDataFile(name.trim().toLowerCase().endsWith(".json") ? name.trim() : `${name.trim()}.json`, DEFAULT_DATA);
-      elements.fileChooser.close();
-      setNotice(t("created", { name: state.file.name }));
-    });
+    await uploadNewDataFile(
+      name.trim().toLowerCase().endsWith(".json") ? name.trim() : `${name.trim()}.json`,
+      DEFAULT_DATA,
+    );
+    elements.fileChooser.close();
+    setNotice(t("created", { name: state.file.name }));
     return;
   }
   await listDataFiles();
@@ -1735,7 +1737,7 @@ function chooseLocalFile() {
   elements.importFile.click();
 }
 
-function createLocalFile() {
+async function createLocalFile() {
   const name = window.prompt("New local file name", DEFAULT_FILE_NAME);
   if (!name) return;
   const fileName = name.trim().toLowerCase().endsWith(".json") ? name.trim() : `${name.trim()}.json`;
@@ -1744,8 +1746,8 @@ function createLocalFile() {
   state.baseData = structuredClone(state.data);
   state.dirty = false;
   elements.fileChooser.close();
-  downloadData();
-  setNotice(`Created local file “${fileName}”.`);
+  const saved = await downloadData();
+  setNotice(saved ? `Created local file “${fileName}”.` : "Local file creation cancelled.");
   renderAll();
 }
 
@@ -1768,18 +1770,49 @@ async function saveToDrive() {
   setNotice(state.file?.local ? t("savedLocal") : t("saved"));
 }
 
-function downloadData() {
-  if (!state.data) return;
-  const blob = new Blob([`${JSON.stringify(state.data, null, 2)}\n`], { type: "application/json" });
+async function downloadData() {
+  if (!state.data) return false;
+  const fileName = state.file?.name || DEFAULT_FILE_NAME;
+  const contents = `${JSON.stringify(state.data, null, 2)}\n`;
+  if (typeof window.showSaveFilePicker === "function") {
+    try {
+      let handle = state.file?.handle;
+      if (!handle) {
+        handle = await window.showSaveFilePicker({
+          suggestedName: fileName,
+          types: [{ description: "JSON data", accept: { "application/json": [".json"] } }],
+        });
+        state.file = { ...state.file, name: handle.name || fileName, handle, local: true };
+      } else if (handle.queryPermission) {
+        const permission = await handle.queryPermission({ mode: "readwrite" });
+        if (permission !== "granted" && await handle.requestPermission({ mode: "readwrite"}) !== "granted") {
+          throw new Error("Write permission for the local file was not granted.");
+        }
+      }
+      const writable = await handle.createWritable();
+      await writable.write(contents);
+      await writable.close();
+      setNotice(t("savedLocal"));
+      return true;
+    } catch (error) {
+      if (error?.name === "AbortError") {
+        setNotice("Local save cancelled.");
+        return false;
+      }
+      throw error;
+    }
+  }
+  const blob = new Blob([contents], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
-  anchor.download = state.file?.name || DEFAULT_FILE_NAME;
+  anchor.download = fileName;
   document.body.append(anchor);
   anchor.click();
   anchor.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   setNotice(t("savedLocal"));
+  return true;
 }
 
 async function importData(file) {

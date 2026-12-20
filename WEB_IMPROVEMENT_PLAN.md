@@ -2,8 +2,13 @@
 
 ## Status
 
-Implementation is substantially complete. Browser/manual validation and some
+Implementation changes are present. Browser/manual validation and some
 file-flow edge cases remain; keep this file until those checks are complete.
+
+Current follow-up fixes:
+- Cloud new-file upload is no longer started from an inner `runAction()` call.
+- Local new-file saving uses the browser save-file picker where supported.
+- Credited-overtime metrics are omitted instead of rendered as zero on non-period-end days.
 
 ## 1. Faster edit-dialog save
 
