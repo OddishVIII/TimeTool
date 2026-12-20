@@ -1549,26 +1549,29 @@ function openBatchDialog() {
   }
   elements.batchCount.textContent = t("selected", { count: keys.length });
 
-  const fields = [
-    ["batchStart", "start", (record) => record.start || ""],
-    ["batchEnd", "end", (record) => record.end || ""],
-    ["batchBreak", "lunch_minutes", (record) => record.lunch_minutes ?? ""],
-    ["batchStatus", "day_status", (record) => record.day_status || ""],
-    ["batchTarget", "target_minutes_override", (record) => record.target_minutes_override == null
-      ? ""
-      : formatDuration(record.target_minutes_override)],
-    ["batchWorkFactor", "work_factor", (record) => record.work_factor ?? ""],
-    ["batchOvertimeFactor", "overtime_factor", (record) => record.overtime_factor ?? ""],
-  ];
+  const fields = {
+    batchStart: (record) => record.start || "",
+    batchEnd: (record) => record.end || "",
+    batchBreak: (record) => record.lunch_minutes ?? "",
+    batchStatus: (record) => record.day_status || "",
+    batchTarget: (record) => record.target_minutes_override == null ? "" : formatDuration(record.target_minutes_override),
+    batchWorkFactor: (record) => record.work_factor ?? "",
+    batchOvertimeFactor: (record) => record.overtime_factor ?? "",
+  };
 
-  for (const [id, , getValue] of fields) {
-    const input = $(`#${id}`);
+  for (const [id, getValue] of Object.entries(fields)) {
+    const input = document.getElementById(id);
+    if (!input) continue;
     input.dataset.batchTouched = "false";
     const values = keys.map((key) => String(getValue(state.data.records[key] || {})));
     const mixed = new Set(values).size > 1;
     input.value = mixed ? "" : values[0];
     input.classList.toggle("is-mixed", mixed);
-    input.closest("label")?.classList.toggle("is-mixed", mixed);
+    const label = input.closest("label");
+    if (label) label.classList.toggle("is-mixed", mixed);
+  }
+  if (elements.batchDialog.open) {
+    elements.batchDialog.close();
   }
   elements.batchDialog.showModal();
 }
